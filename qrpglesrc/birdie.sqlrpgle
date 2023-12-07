@@ -3,11 +3,15 @@ ctl-opt nomain;
 
 /include "/home/CLV/birdie/qcpylesrc/birdie_h.rpgle"
 
-dcl-proc birdie export;
+// 
+// BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
+//
+dcl-proc BIRDIE_getFileInfo export;
     dcl-pi *n;
         library char(10) const;
         file char(10) const;
         fileDS likeds(file_t) dim(100);
+        numfields zoned(3);
     end-pi;
 
     dcl-s maxRows zoned(5);
@@ -16,6 +20,8 @@ dcl-proc birdie export;
 
     library_p = %upper(library);
     file_p = %upper(file);
+    clear fileDS;
+    numfields = 0;
 
     exec sql
         declare c1 cursor for
@@ -34,6 +40,10 @@ dcl-proc birdie export;
     maxRows = 100;
     exec sql
         fetch c1 for :maxRows rows into :fileDS;
+
+    exec sql
+        get diagnostics 
+            :numfields = row_count;
 
     exec sql
         close c1;

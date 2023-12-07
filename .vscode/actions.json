@@ -57,7 +57,7 @@
       "GLOBAL"
     ],
     "name": "Create Service Program (CRTSRVPGM)",
-    "command": "CRTSRVPGM SRVPGM(&CURLIB/&NAME) EXPORT(*ALL) BNDSRVPGM(*NONE) BNDDIR(*NONE) ACTGRP(*CALLER)",
+    "command": "CRTSRVPGM SRVPGM(&CURLIB/&NAME) EXPORT(*SRCFILE) SRCSTMF('/home/CLV/birdie/qsrvsrc/birdie.bnd') BNDSRVPGM(*NONE) BNDDIR(*NONE) ACTGRP(*CALLER)",
     "environment": "ile"
   }
 ]
