@@ -34,3 +34,16 @@ dcl-pr BIRDIE_createTemplate;
     lineDS likeds(lines_t) dim(1000) options(*varsize);
     numlines zoned(5);
 end-pr;
+
+// 
+// BIRDIE_createFunction : Creates function/procedure 
+//
+dcl-pr BIRDIE_createFunction;
+    code zoned(2) const;
+    type char(1) const;
+    name varchar(50) const;
+    fileds likeds(file_t) dim(100) options(*varsize); 
+    numfields zoned(3);
+    lineDS likeds(lines_t) dim(1000) options(*varsize);
+    numlines zoned(5);
+end-pr;

@@ -64,7 +64,6 @@ dcl-proc BIRDIE_createTemplate export;
     dcl-c TAB '   ';
     dcl-s line zoned(5);
 
-    //clear linesDS;
     numlines = 0;
 
     linesDS(1).line = 'dcl-ds ' + %lower(name) + ' qualified template;';
@@ -101,3 +100,85 @@ dcl-proc BIRDIE_createTemplate export;
 
 end-proc;
 
+
+// 
+// BIRDIE_createFunctionAdd : Creates procedure that adds record to the file
+//
+dcl-proc BIRDIE_createFunctionAdd;
+
+    dcl-pi *n;
+        name varchar(50) const;
+        type char(1) const;
+        fileDS likeds(file_t) dim(100) options(*varsize);
+        numfields zoned(3);
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+    dcl-c TAB '   ';
+    dcl-s a zoned(5);
+
+    numlines = 0;
+
+    select;
+    // Prototype
+    when type = 'P';
+
+        linesDS(1).line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
+        linesDS(2).line = TAB + %lower(name) + ' likeds(' +
+        %lower(name) + '_t);';
+        linesDS(3).line = 'end-pr;';
+
+        numlines = 3;
+
+    // Procedure
+    when type = 'R';
+    
+        linesDS(1).line = 'dcl-proc ' + %upper(name) + '_Add export;';
+        linesDS(2).line = *blanks;
+        linesDS(3).line = TAB + 'dcl-pi *n char(1);';
+        linesDS(4).line = TAB + TAB + %lower(name) + ' likeds(' +
+        %lower(name) + '_t) const;';
+        linesDS(5).line = TAB + 'end-pi;';
+        linesDS(6).line = *blanks;
+        linesDS(7).line = TAB + 'dcl-s error char(1) inz(" ");';
+        linesDS(8).line = *blanks;
+        linesDS(9).line = TAB + 'exec sql';
+        linesDS(10).line = TAB + TAB + 'insert into ' + name;
+        linesDS(11).line = TAB + TAB + TAB + 'values (';
+        // Add values from structure
+        for a = 1 to numfields;
+            linesDS(11 + a).line = TAB + TAB + TAB + ':' + name + '.' + 
+            fileDS(a).field_short + ' , ';
+        endfor;
+        linesDS(12 + numfields).line = TAB + TAB + ');';
+        linesDS(13 + numfields).line = *blanks;
+        linesDS(14 + numfields).line = TAB + 'return error;';
+        linesDS(15).line = *blanks;
+        linesDS(16 + numfields).line = 'end-proc;';
+
+        numlines = 16 + numfields;
+    endsl;
+
+end-proc;
+
+// 
+// BIRDIE_createFunction : Creates function/procedure
+//
+dcl-proc BIRDIE_createFunction export;
+    dcl-pi *n;
+        code zoned(2) const;
+        type char(1) const;
+        name varchar(50) const;
+        fileDS likeds(file_t) dim(100) options(*varsize);
+        numfields zoned(3);
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+
+    select;
+    // 1=Add record to file
+    when code = 1;        
+        BIRDIE_createFunctionAdd(name:type:fileDS:numfields:linesDS:numlines);
+    endsl;
+
+end-proc;

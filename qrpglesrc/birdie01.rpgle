@@ -22,6 +22,9 @@ dcl-proc main;
 
     BIRDIE_createTemplate('products2':fileDS:numfields:linesDS:numlines);
 
+    BIRDIE_createFunction(1:'P':'products2':fileDS:numfields:linesDS:numlines);
+    BIRDIE_createFunction(1:'R':'products2':fileDS:numfields:linesDS:numlines);
+
     
         
 end-proc;
