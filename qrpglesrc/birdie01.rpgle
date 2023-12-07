@@ -9,13 +9,20 @@ dcl-proc main;
         library char(10);
         file char(10);
     end-pi;
-    dcl-ds fileDS likeds(file_t) dim(100);
+    dcl-ds fileDS likeds(file_t) dim(*auto:100);
+    dcl-ds linesDS likeds(lines_t) dim(*auto:1000);
     dcl-s numfields zoned(3);
+    dcl-s numlines zoned(5);
 
     BIRDIE_getFileInfo(library:file:fileDS:numfields);
     if numfields <= 0;
         snd-msg 'No field found';
     endif;
+    %elem(fileDS:*keep) = numfields;
+
+    BIRDIE_createTemplate('products2':fileDS:numfields:linesDS:numlines);
+
+    
         
 end-proc;
 

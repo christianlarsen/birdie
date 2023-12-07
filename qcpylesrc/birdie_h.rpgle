@@ -10,12 +10,27 @@ dcl-ds file_t qualified template;
     column_heading varchar(60);
 end-ds;
 
+dcl-ds lines_t qualified template;
+    line varchar(200);
+end-ds;
+
 // 
 // BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
 //
 dcl-pr BIRDIE_getFileInfo;
     file char(10) const;
     library char(10) const;
-    fileds likeds(file_t) dim(100);   
+    fileds likeds(file_t) dim(100) options(*varsize); 
     numfields zoned(3);
+end-pr;
+
+// 
+// BIRDIE_createTemplate : Creates template for the structure of the file in fileDS.
+//
+dcl-pr BIRDIE_createTemplate;
+    name varchar(50) const;
+    fileds likeds(file_t) dim(100) options(*varsize); 
+    numfields zoned(3);
+    lineDS likeds(lines_t) dim(1000) options(*varsize);
+    numlines zoned(5);
 end-pr;
