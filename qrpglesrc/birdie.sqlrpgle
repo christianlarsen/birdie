@@ -124,8 +124,7 @@ dcl-proc BIRDIE_createFunctionAdd;
     when type = 'P';
 
         linesDS(1).line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
-        linesDS(2).line = TAB + %lower(name) + ' likeds(' +
-        %lower(name) + '_t);';
+        linesDS(2).line = TAB + %lower(name) + ' likeds(' + %lower(name) + '_t);';        
         linesDS(3).line = 'end-pr;';
 
         numlines = 3;
@@ -136,8 +135,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         linesDS(1).line = 'dcl-proc ' + %upper(name) + '_Add export;';
         linesDS(2).line = *blanks;
         linesDS(3).line = TAB + 'dcl-pi *n char(1);';
-        linesDS(4).line = TAB + TAB + %lower(name) + ' likeds(' +
-        %lower(name) + '_t) const;';
+        linesDS(4).line = TAB + TAB + %lower(name) + ' likeds(' + %lower(name) + '_t) const;';
         linesDS(5).line = TAB + 'end-pi;';
         linesDS(6).line = *blanks;
         linesDS(7).line = TAB + 'dcl-s error char(1) inz(" ");';
@@ -182,3 +180,51 @@ dcl-proc BIRDIE_createFunction export;
     endsl;
 
 end-proc;
+
+// 
+// BIRDIE_addLinestoSource : Add lines to indicated source
+//
+dcl-proc BIRDIE_addLinestoSource export;
+    dcl-pi *n;
+        library char(10) const;
+        srcpf char(10) const;
+        member char(10) const;
+        type char(10) const;
+        text char(50) const;
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+
+    dcl-s file char(21);
+    dcl-s num int(10);
+    dcl-s cmd varchar(100);
+    dcl-s stm varchar(100);
+    dcl-s line varchar(200);
+
+    // Trying to create the source member
+    file = %trim(library) + '/' + %trim(srcpf);
+    cmd = 'ADDPFM FILE(' + %trim(file) + ') MBR(' + %trim(member) + ') TEXT(''' +
+    %trim(text) + ''') +
+    SRCTYPE(' + %trim(type) + ')';
+
+    exec sql
+       call qsys2.qcmdexc(:cmd);
+
+    cmd = 'OVRDBF FILE(SOURCE) TOFILE(' + %trim(file) +') MBR(' + %trim(member) + ')';
+    exec sql
+       call qsys2.qcmdexc(:cmd);
+
+    stm = 'INSERT INTO SOURCE VALUES ( ?, 0, ? )';
+
+    exec sql
+        prepare s1 from :stm;
+
+    for num = 1 to numlines;
+        line = linesDS(num).line;
+        exec sql
+            execute s1 using :num , :line;
+
+    endfor;
+
+end-proc;
+

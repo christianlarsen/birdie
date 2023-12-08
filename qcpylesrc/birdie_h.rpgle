@@ -47,3 +47,16 @@ dcl-pr BIRDIE_createFunction;
     lineDS likeds(lines_t) dim(1000) options(*varsize);
     numlines zoned(5);
 end-pr;
+
+// 
+// BIRDIE_addLinestoSource : Add lines to indicated source
+//
+dcl-pr BIRDIE_addLinestoSource;
+    library char(10) const;
+    srcpf char(10) const;
+    member char(10) const;
+    type char(10) const;
+    text char(50) const;
+    lineDS likeds(lines_t) dim(1000) options(*varsize);
+    numlines zoned(5);
+end-pr;

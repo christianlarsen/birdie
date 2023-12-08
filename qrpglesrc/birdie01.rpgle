@@ -1,5 +1,5 @@
 **free
-ctl-opt main(main) dftactgrp(*no) actgrp(*caller)
+ctl-opt main(main) dftactgrp(*no) actgrp(*new)
 bnddir('CLV1/BIRDIE');
 
 /include "/home/CLV/birdie/qcpylesrc/birdie_h.rpgle"
@@ -23,6 +23,9 @@ dcl-proc main;
     BIRDIE_createTemplate('products2':fileDS:numfields:linesDS:numlines);
 
     BIRDIE_createFunction(1:'P':'products2':fileDS:numfields:linesDS:numlines);
+
+    BIRDIE_addLinestoSource('CLV1':'QRPGLESRC':'TEST_1':'RPGLE':'PRUEBA':linesDS:numlines);
+
     BIRDIE_createFunction(1:'R':'products2':fileDS:numfields:linesDS:numlines);
 
     
