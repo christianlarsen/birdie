@@ -136,7 +136,6 @@ dcl-proc BIRDIE_createFunctionAdd;
     select;
     // Prototype
     when type = 'P';
-        BIRDIE_addLine('**free':linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);
         line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
         BIRDIE_addLine(line:linesDS:numlines);
@@ -146,11 +145,6 @@ dcl-proc BIRDIE_createFunctionAdd;
 
     // Procedure
     when type = 'R';
-        BIRDIE_addLine('**free':linesDS:numlines);
-        BIRDIE_addLine('ctl-opt nomain;':linesDS:numlines);
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = '/copy qcpylesrc,' + %lower(name) + '_h';
-        BIRDIE_addLine(line:linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);
         line = 'dcl-proc ' + %upper(name) + '_Add export;';
         BIRDIE_addLine(line:linesDS:numlines);
