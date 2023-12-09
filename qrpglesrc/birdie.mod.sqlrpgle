@@ -66,7 +66,7 @@ dcl-proc BIRDIE_createTemplate export;
 
     numlines = 0;
 
-    linesDS(1).line = 'dcl-ds ' + %lower(name) + ' qualified template;';
+    linesDS(1).line = 'dcl-ds ' + %lower(name) +'_t qualified template;';
     linesDS(numfields + 2).line = 'end-ds;';
     numlines += 2;
 
