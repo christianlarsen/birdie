@@ -7,46 +7,58 @@ ctl-opt nomain;
 // BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
 //
 dcl-proc BIRDIE_getFileInfo export;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         library char(10) const;
         file char(10) const;
         fileDS likeds(file_t) dim(100) options(*varsize);
         numfields zoned(3);
     end-pi;
-
+    dcl-s error like(error_t);
     dcl-s maxRows zoned(5);
     dcl-s file_p like(file);
     dcl-s library_p like(library);
 
-    library_p = %upper(library);
-    file_p = %upper(file);
-    clear fileDS;
-    numfields = 0;
+    monitor;
 
-    exec sql
-        declare c1 cursor for
-            select  system_column_name , 
-                    column_name , 
-                    data_type, length, 
-                    coalesce(numeric_scale, 0),
-                    coalesce(column_text,' '),
-                    coalesce(column_heading, ' ')
-            from qsys2.syscolumns
-            where system_table_name = :file_p and
-                  system_table_schema = :library_p;
-    exec sql
-        open c1;
+        library_p = %upper(library);
+        file_p = %upper(file);
+        clear fileDS;
+        numfields = 0;
 
-    maxRows = 100;
-    exec sql
-        fetch c1 for :maxRows rows into :fileDS;
+        exec sql
+            declare c1 cursor for
+                select  system_column_name , 
+                        column_name , 
+                        data_type, length, 
+                        coalesce(numeric_scale, 0),
+                        coalesce(column_text,' '),
+                        coalesce(column_heading, ' ')
+                from qsys2.syscolumns
+                where system_table_name = :file_p and
+                      system_table_schema = :library_p;
+        exec sql
+            open c1;
 
-    exec sql
-        get diagnostics 
-            :numfields = row_count;
+        maxRows = 100;
+        exec sql
+            fetch c1 for :maxRows rows into :fileDS;
 
-    exec sql
-        close c1;
+        exec sql
+            get diagnostics 
+                :numfields = row_count;
+
+        exec sql
+            close c1;
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    if numfields <= 0;
+        error = 'S';
+    endif;
+    
+    return error;
         
 end-proc;
 
@@ -54,7 +66,7 @@ end-proc;
 // BIRDIE_createTemplate : Creates template for the structure of the file in fileDS.
 //
 dcl-proc BIRDIE_createTemplate export;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         name varchar(50) const;
         fileDS likeds(file_t) dim(100) options(*varsize);
         numfields zoned(3);
@@ -63,6 +75,9 @@ dcl-proc BIRDIE_createTemplate export;
     end-pi;
     dcl-c TAB '   ';
     dcl-s line zoned(5);
+    dcl-s error like(error_t);
+
+    monitor;
 
     numlines = 0;
 
@@ -97,6 +112,11 @@ dcl-proc BIRDIE_createTemplate export;
         endif;        
 
     endfor;
+    on-error;
+        error = 'S';
+    endmon;
+
+    return error;
 
 end-proc;
 
@@ -119,7 +139,7 @@ end-proc;
 // BIRDIE_createFunctionAdd : Creates procedure that adds record to the file
 //
 dcl-proc BIRDIE_createFunctionAdd;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         name varchar(50) const;
         type char(1) const;
         fileDS likeds(file_t) dim(100) options(*varsize);
@@ -130,6 +150,9 @@ dcl-proc BIRDIE_createFunctionAdd;
     dcl-c TAB '   ';
     dcl-s a zoned(5);
     dcl-s line like(line_t);
+    dcl-s error like(error_t);
+
+    monitor;
 
     numlines = 0;
 
@@ -180,6 +203,11 @@ dcl-proc BIRDIE_createFunctionAdd;
         line = 'end-proc;';
         BIRDIE_addLine(line:linesDS:numlines);
     endsl;
+    on-error;
+        error = 'S';
+    endmon;
+
+    return error;
 
 end-proc;
 
@@ -187,7 +215,7 @@ end-proc;
 // BIRDIE_createFunction : Creates function/procedure
 //
 dcl-proc BIRDIE_createFunction export;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         code zoned(2) const;
         type char(1) const;
         name varchar(50) const;
@@ -196,12 +224,15 @@ dcl-proc BIRDIE_createFunction export;
         linesDS likeds(lines_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
+    dcl-s error like(error_t);
 
     select;
     // 1=Add record to file
     when code = 1;        
-        BIRDIE_createFunctionAdd(name:type:fileDS:numfields:linesDS:numlines);
+        error = BIRDIE_createFunctionAdd(name:type:fileDS:numfields:linesDS:numlines);
     endsl;
+
+    return error;
 
 end-proc;
 
@@ -236,16 +267,16 @@ dcl-proc BIRDIE_createALIAStomember;
         file char(21) const;
         member char(10) const;
     end-pi;
-    dcl-s stm varchar(100);
+    dcl-s stm1 varchar(100);
 
     exec sql
         DROP ALIAS QTEMP.SRCBIRDIE;
 
-    stm = 'CREATE ALIAS QTEMP.SRCBIRDIE FOR ' + %trim(file) + '(' +
+    stm1 = 'CREATE ALIAS QTEMP.SRCBIRDIE FOR ' + %trim(file) + '(' +
        %trim(member) + ')';
 
     exec sql
-        prepare salias from :stm;
+        prepare salias from :stm1;
     
     exec sql
         execute salias;
@@ -278,10 +309,10 @@ dcl-proc BIRDIE_addLinestoSource export;
 
     dcl-s file char(21);
     dcl-s filedot char(21);
-    dcl-s num int(10);
+    dcl-s num1 int(10);
     dcl-s cmd varchar(100);
-    dcl-s stm varchar(100);
-    dcl-s line varchar(200);
+    dcl-s stm2 varchar(100);
+    dcl-s line1 varchar(200);
 
     // Trying to create the source member
     file = %trim(library) + '/' + %trim(srcpf);
@@ -291,15 +322,15 @@ dcl-proc BIRDIE_addLinestoSource export;
 
     BIRDIE_createALIAStomember(filedot:member);
 
-    stm = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
+    stm2 = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
 
     exec sql
-        prepare s1 from :stm;
+        prepare saddl from :stm2;
 
-    for num = 1 to numlines;
-        line = lineDS(num).line;
+    for num1 = 1 to numlines;
+        line1 = lineDS(num).line;
         exec sql
-            execute s1 using :num , :line;
+            execute saddl using :num1 , :line1;
 
     endfor;
 
@@ -307,3 +338,237 @@ dcl-proc BIRDIE_addLinestoSource export;
 
 end-proc;
 
+// 
+// BIRDIE_addFirstLinesPrototype : Add first lines to prototype source
+//
+dcl-proc BIRDIE_addFirstLinesPrototype;
+    dcl-pi *n like(error_t);
+        library char(10) const;
+        srcpf char(10) const;
+        member char(10) const;
+        type char(10) const;
+        text char(50) const;
+    end-pi;
+    dcl-s error like(error_t);
+    dcl-s file char(21);
+    dcl-s filedot char(21);
+    dcl-s num2 zoned(3);
+    dcl-s cmd varchar(100);
+    dcl-s statment3 varchar(100);
+    dcl-s line2 like(line_t);
+    dcl-ds linesDS like(lines_t) dim(*auto:100);
+    dcl-s numlines zoned(3);
+
+    monitor;
+        %elem(linesDS) = 0;
+
+        linesDS(1).line = '**free';
+        linesDS(2).line = *blanks;
+        numlines = 2;
+
+        // Trying to create the source member
+        file = %trim(library) + '/' + %trim(srcpf);
+        filedot = %trim(library) + '.' + %trim(srcpf);
+
+        error = BIRDIE_createSRCPFmember(file:member:text:type);
+        if error <> *blanks;
+            return error;
+        endif;
+
+        error = BIRDIE_createALIAStomember(filedot:member);
+        if error <> *blanks;
+            return error;
+        endif;
+
+        statement3 = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
+
+        exec sql
+            prepare saddflp from :statement3;
+
+        for num2 = 1 to numlines;
+            line2 = lineDS(x1).line;
+            exec sql
+                execute saddflp using :num2 , :line2;
+
+        endfor;
+
+        error = BIRDIE_removesALIAStomember();
+        if error <> *blanks;
+            return error;
+        endif;
+
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
+
+end-proc;
+
+// 
+// BIRDIE_addFirstLinesProcedure : Add first lines to procedure source
+//
+dcl-proc BIRDIE_addFirstLinesProcedure;
+    dcl-pi *n like(error_t);
+        library char(10) const;
+        srcpf char(10) const;
+        member char(10) const;
+        type char(10) const;
+        text char(50) const;
+    end-pi;
+    dcl-s error like(error_t);
+    dcl-s file char(21);
+    dcl-s filedot char(21);
+    dcl-s num3 int(10);
+    dcl-s cmd varchar(100);
+    dcl-s stm4 varchar(100) inz('INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )');
+    dcl-s line3 like(line_t);
+    dcl-ds linesDS like(lines_t) dim(*auto:100);
+    dcl-s numlines zoned(3);
+
+    monitor;
+        %elem(linesDS) = 0;
+
+        linesDS(1).line = '**free';
+        linesDS(2).line = 'ctl-opt nomain;';
+        linesDS(3).line = *blanks;
+        linesDS(4).line = '/copy qcpylesrc,' + %trim(member) + '_h';
+        linesDS(5).line = *blanks;
+        numlines = 5;
+
+        // Trying to create the source member
+        file = %trim(library) + '/' + %trim(srcpf);
+        filedot = %trim(library) + '.' + %trim(srcpf);
+
+        error = BIRDIE_createSRCPFmember(file:member:text:type);
+        if error <> *blanks;
+            return error;
+        endif;
+
+        error = BIRDIE_createALIAStomember(filedot:member);
+        if error <> *blanks;
+            return error;
+        endif;
+
+        exec sql
+            prepare saddlr from :stm4;
+
+        for num3 = 1 to numlines;
+            line3 = lineDS(num3).line;
+            exec sql
+                execute saddlr using :num3 , :line3;
+
+        endfor;
+
+        error = BIRDIE_removesALIAStomember();
+        if error <> *blanks;
+            return error;
+        endif;
+
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
+
+end-proc;
+
+// 
+// BIRDIE_createSrcSRVPGM : Creates sources for SRVPGM
+//
+dcl-proc BIRDIE_createSrcSRVPGM export;
+    dcl-pi *n like(error_t);
+        library char(10) const;
+        file char(10) const;
+    end-pi;
+    dcl-ds fileDS likeds(file_t) dim(*auto:100);
+    dcl-ds templateDS likeds(lines_t) dim(*auto:100);
+    dcl-s numfields zoned(3);
+    dcl-s linestemplate zoned(3);
+    dcl-s name char(10);
+    dcl-s fileh char(10);
+    dcl-s error like(error_t);
+
+    monitor;
+
+        name = %lower(file);
+        if %len(%trim(file)) > 8;
+            error = 'S';
+            return error;
+        endif;
+        fileh = %trim(file) + '_H';
+
+        // Retrieves information of the fields of the physical file
+        %elem(fileDS) = 0;
+        numfields = 0;
+        error = BIRDIE_getFileInfo(library:file:fileDS:numfields);
+        if error <> *blanks;
+            return error;
+        endif;
+        %elem(fileDS:*keep) = numfields;
+
+        // Creates template for data type (structure of the file)
+        %elem(templateDS) = 0;
+        linestemplate = 0;
+        error = BIRDIE_createTemplate(name:fileDS:numfields:templateDS:linestemplate);
+        if error <> *blanks;
+            return error;
+        endif;
+        %elem(templateDS:*keep) = linestemplate;
+
+        // Creates prototypes:
+        // Adds first lines to prototype source
+        error = BIRDIE_addFirstLinesPrototype(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file));
+        if error <> *blanks;
+            return error;
+        endif;
+
+        // Adds prototypes to QCPYLESRC
+        // number "1" (add), "P" (prototype) into protoDS
+        %elem(protoDS) = 0;
+        linesproto = 0;
+        error = BIRDIE_createFunction(1:'P':name:fileDS:numfields:protoDS:linesproto);
+        if error <> *blanks;
+            return error;
+        endif;
+        %elem(protoDS:*keep) = linesproto;    
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file):protoDS:linesproto);
+        if error <> *blanks;
+            return error;
+        endif;
+        // .... more prototypes.....
+
+
+        // Creates procedures:
+        // Adds first lines to procedures source
+        error = BIRDIE_addFirstLinesProcedure(library:'QRPGLERC':file:'RPGLE':'Procedures for ' + %upper(file));
+        if error <> *blanks;
+            return error;
+        endif;
+
+        // Adds procedures to QRPGLESRC
+        // number "1" (add), "R" (procedure) into procedureDS
+        %elem(procedureDS) = 0;
+        linesprocedure = 0; 
+        error = BIRDIE_createFunction(1:'R':name:fileDS:numfields:procedureDS:linesprocedure);
+        if error <> *blanks;
+            return error;
+        endif;
+        %elem(procedureDS:*keep) = linesprocedure; 
+        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':fileh:'RPGLE':'Procedures for ' + %upper(file):procedureDS:linesprocedure);
+        if error <> *blanks;
+            return error;
+        endif;
+        // .... more prototypes.....
+
+
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
+
+end-proc;
