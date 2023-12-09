@@ -100,12 +100,25 @@ dcl-proc BIRDIE_createTemplate export;
 
 end-proc;
 
+// 
+// BIRDIE_addLine : Adds line to linesDS
+//
+dcl-proc BIRDIE_addLine;
+    dcl-pi *n;
+        line like(line_t) const;
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+    numlines += 1;
+
+    linesDS(numlines).line = line;
+
+end-proc;
 
 // 
 // BIRDIE_createFunctionAdd : Creates procedure that adds record to the file
 //
 dcl-proc BIRDIE_createFunctionAdd;
-
     dcl-pi *n;
         name varchar(50) const;
         type char(1) const;
@@ -116,45 +129,62 @@ dcl-proc BIRDIE_createFunctionAdd;
     end-pi;
     dcl-c TAB '   ';
     dcl-s a zoned(5);
+    dcl-s line like(line_t);
 
     numlines = 0;
 
     select;
     // Prototype
     when type = 'P';
-
-        linesDS(1).line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
-        linesDS(2).line = TAB + %lower(name) + ' likeds(' + %lower(name) + '_t);';        
-        linesDS(3).line = 'end-pr;';
-
-        numlines = 3;
+        BIRDIE_addLine('**free':linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
+        BIRDIE_addLine(line:linesDS:numlines);
+        line = TAB + %lower(name) + ' likeds(' + %lower(name) + '_t);';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine('end-pr;':linesDS:numlines);
 
     // Procedure
     when type = 'R';
-    
-        linesDS(1).line = 'dcl-proc ' + %upper(name) + '_Add export;';
-        linesDS(2).line = *blanks;
-        linesDS(3).line = TAB + 'dcl-pi *n char(1);';
-        linesDS(4).line = TAB + TAB + %lower(name) + ' likeds(' + %lower(name) + '_t) const;';
-        linesDS(5).line = TAB + 'end-pi;';
-        linesDS(6).line = *blanks;
-        linesDS(7).line = TAB + 'dcl-s error char(1) inz(" ");';
-        linesDS(8).line = *blanks;
-        linesDS(9).line = TAB + 'exec sql';
-        linesDS(10).line = TAB + TAB + 'insert into ' + name;
-        linesDS(11).line = TAB + TAB + TAB + 'values (';
+        BIRDIE_addLine('**free':linesDS:numlines);
+        BIRDIE_addLine('ctl-opt nomain;':linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = '/copy qcpylesrc,' + %lower(name) + '_h';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = 'dcl-proc ' + %upper(name) + '_Add export;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = TAB + 'dcl-pi *n char(1);';
+        BIRDIE_addLine(line:linesDS:numlines);
+        line = TAB + TAB + %lower(name) + ' likeds(' + %lower(name) + '_t) const;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        line = TAB + 'end-pi;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = TAB + 'dcl-s error char(1) inz(" ");';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        line = TAB + 'exec sql';
+        BIRDIE_addLine(line:linesDS:numlines);
+        line = TAB + TAB + 'insert into ' + name;
+        BIRDIE_addLine(line:linesDS:numlines);
+        line = TAB + TAB + TAB + 'values (';
+        BIRDIE_addLine(line:linesDS:numlines);
         // Add values from structure
         for a = 1 to numfields;
-            linesDS(11 + a).line = TAB + TAB + TAB + ':' + name + '.' + 
+            line = TAB + TAB + TAB + ':' + name + '.' + 
             fileDS(a).field_short + ' , ';
+            BIRDIE_addLine(line:linesDS:numlines);    
         endfor;
-        linesDS(12 + numfields).line = TAB + TAB + ');';
-        linesDS(13 + numfields).line = *blanks;
-        linesDS(14 + numfields).line = TAB + 'return error;';
-        linesDS(15).line = *blanks;
-        linesDS(16 + numfields).line = 'end-proc;';
-
-        numlines = 16 + numfields;
+        line = TAB + TAB + ');';
+        BIRDIE_addLine(line:linesDS:numlines);
+        BIRDIE_addLine(*blanks:linesDS:numlines);        
+        line = TAB + 'return error;';
+        BIRDIE_addLine(line:linesDS:numlines);        
+        BIRDIE_addLine(*blanks:linesDS:numlines);        
+        line = 'end-proc;';
+        BIRDIE_addLine(line:linesDS:numlines);
     endsl;
 
 end-proc;
@@ -182,6 +212,63 @@ dcl-proc BIRDIE_createFunction export;
 end-proc;
 
 // 
+// BIRDIE_createSRCPFmember : Creates member for source physical file (if doesnt exists)
+//
+dcl-proc BIRDIE_createSRCPFmember;
+    dcl-pi *n;
+        file char(21) const;
+        member char(10) const;
+        text char(50) const;
+        type char(10) const;
+    end-pi;
+
+    dcl-s cmd varchar(100);
+
+    cmd = 'ADDPFM FILE(' + %trim(file) + ') MBR(' + %trim(member) + ') TEXT(''' +
+    %trim(text) + ''') +
+    SRCTYPE(' + %trim(type) + ')';
+
+    exec sql
+       call qsys2.qcmdexc(:cmd);
+
+end-proc;
+
+// 
+// BIRDIE_createALIAStomember : Creates alias to member for source physical file 
+// (first it removes it if exists)
+//
+dcl-proc BIRDIE_createALIAStomember;
+    dcl-pi *n;
+        file char(21) const;
+        member char(10) const;
+    end-pi;
+    dcl-s stm varchar(100);
+
+    exec sql
+        DROP ALIAS QTEMP.SRCBIRDIE;
+
+    stm = 'CREATE ALIAS QTEMP.SRCBIRDIE FOR ' + %trim(file) + '(' +
+       %trim(member) + ')';
+
+    exec sql
+        prepare salias from :stm;
+    
+    exec sql
+        execute salias;
+
+end-proc;
+
+// 
+// BIRDIE_removesALIAStomember : Removes alias to member for source physical file 
+//
+dcl-proc BIRDIE_removesALIAStomember;
+
+    exec sql
+        DROP ALIAS QTEMP.SRCBIRDIE;
+
+end-proc;
+
+// 
 // BIRDIE_addLinestoSource : Add lines to indicated source
 //
 dcl-proc BIRDIE_addLinestoSource export;
@@ -196,6 +283,7 @@ dcl-proc BIRDIE_addLinestoSource export;
     end-pi;
 
     dcl-s file char(21);
+    dcl-s filedot char(21);
     dcl-s num int(10);
     dcl-s cmd varchar(100);
     dcl-s stm varchar(100);
@@ -203,18 +291,13 @@ dcl-proc BIRDIE_addLinestoSource export;
 
     // Trying to create the source member
     file = %trim(library) + '/' + %trim(srcpf);
-    cmd = 'ADDPFM FILE(' + %trim(file) + ') MBR(' + %trim(member) + ') TEXT(''' +
-    %trim(text) + ''') +
-    SRCTYPE(' + %trim(type) + ')';
+    filedot = %trim(library) + '.' + %trim(srcpf);
 
-    exec sql
-       call qsys2.qcmdexc(:cmd);
+    BIRDIE_createSRCPFmember(file:member:text:type);
 
-    cmd = 'OVRDBF FILE(SOURCE) TOFILE(' + %trim(file) +') MBR(' + %trim(member) + ')';
-    exec sql
-       call qsys2.qcmdexc(:cmd);
+    BIRDIE_createALIAStomember(filedot:member);
 
-    stm = 'INSERT INTO SOURCE VALUES ( ?, 0, ? )';
+    stm = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
 
     exec sql
         prepare s1 from :stm;
@@ -225,6 +308,8 @@ dcl-proc BIRDIE_addLinestoSource export;
             execute s1 using :num , :line;
 
     endfor;
+
+    BIRDIE_removesALIAStomember();
 
 end-proc;
 

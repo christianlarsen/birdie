@@ -10,8 +10,10 @@ dcl-ds file_t qualified template;
     column_heading varchar(60);
 end-ds;
 
+dcl-s line_t varchar(200) template;
+
 dcl-ds lines_t qualified template;
-    line varchar(200);
+    line like(line_t);
 end-ds;
 
 // 
