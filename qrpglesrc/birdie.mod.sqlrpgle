@@ -191,7 +191,7 @@ dcl-proc BIRDIE_addLinestoSource export;
         member char(10) const;
         type char(10) const;
         text char(50) const;
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        lineDS likeds(lines_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
 
@@ -220,7 +220,7 @@ dcl-proc BIRDIE_addLinestoSource export;
         prepare s1 from :stm;
 
     for num = 1 to numlines;
-        line = linesDS(num).line;
+        line = lineDS(num).line;
         exec sql
             execute s1 using :num , :line;
 
