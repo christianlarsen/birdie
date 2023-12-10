@@ -240,21 +240,28 @@ end-proc;
 // BIRDIE_createSRCPFmember : Creates member for source physical file (if doesnt exists)
 //
 dcl-proc BIRDIE_createSRCPFmember;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         file char(21) const;
         member char(10) const;
         text char(50) const;
         type char(10) const;
     end-pi;
-
+    dcl-s error like(error_t);
     dcl-s cmd varchar(100);
 
-    cmd = 'ADDPFM FILE(' + %trim(file) + ') MBR(' + %trim(member) + ') TEXT(''' +
-    %trim(text) + ''') +
-    SRCTYPE(' + %trim(type) + ')';
+    monitor;
+        cmd = 'ADDPFM FILE(' + %trim(file) + ') MBR(' + %trim(member) + ') TEXT(''' +
+        %trim(text) + ''') +
+        SRCTYPE(' + %trim(type) + ')';
 
-    exec sql
-       call qsys2.qcmdexc(:cmd);
+        exec sql
+           call qsys2.qcmdexc(:cmd);
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
 
 end-proc;
 
@@ -263,23 +270,32 @@ end-proc;
 // (first it removes it if exists)
 //
 dcl-proc BIRDIE_createALIAStomember;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         file char(21) const;
         member char(10) const;
     end-pi;
     dcl-s stm1 varchar(100);
+    dcl-s error like(error_t);
 
-    exec sql
-        DROP ALIAS QTEMP.SRCBIRDIE;
+    monitor;
 
-    stm1 = 'CREATE ALIAS QTEMP.SRCBIRDIE FOR ' + %trim(file) + '(' +
-       %trim(member) + ')';
+        exec sql
+            DROP ALIAS QTEMP.SRCBIRDIE;
 
-    exec sql
-        prepare salias from :stm1;
+        stm1 = 'CREATE ALIAS QTEMP.SRCBIRDIE FOR ' + %trim(file) + '(' +
+            %trim(member) + ')';
+
+        exec sql
+            prepare salias from :stm1;
     
-    exec sql
-        execute salias;
+        exec sql
+            execute salias;
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
 
 end-proc;
 
@@ -287,9 +303,54 @@ end-proc;
 // BIRDIE_removesALIAStomember : Removes alias to member for source physical file 
 //
 dcl-proc BIRDIE_removesALIAStomember;
+    dcl-pi *n like(error_t);
+    end-pi;
+    dcl-s error like(error_t);
 
-    exec sql
-        DROP ALIAS QTEMP.SRCBIRDIE;
+    monitor;
+        exec sql
+            DROP ALIAS QTEMP.SRCBIRDIE;
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
+end-proc;
+
+// 
+// BIRDIE_insertIntoTempFile : Insert lines into temp file
+//
+dcl-proc BIRDIE_insertIntoTempFile;
+    dcl-pi *n like(error_t);
+        lineDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+
+    dcl-s statement varchar(100);
+    dcl-s z int(10);
+    dcl-s error like(error_t);
+    dcl-s linetoadd like(line_t);
+
+    monitor;
+        statement = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
+
+        exec sql
+            prepare sinsert from :statement;
+
+        for z = 1 to numlines;
+            linetoadd = lineDS(z).line;
+
+            exec sql
+                execute sinsert using :z , :linetoadd;
+
+        endfor;
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
 
 end-proc;
 
@@ -297,7 +358,7 @@ end-proc;
 // BIRDIE_addLinestoSource : Add lines to indicated source
 //
 dcl-proc BIRDIE_addLinestoSource export;
-    dcl-pi *n;
+    dcl-pi *n like(error_t);
         library char(10) const;
         srcpf char(10) const;
         member char(10) const;
@@ -313,28 +374,33 @@ dcl-proc BIRDIE_addLinestoSource export;
     dcl-s cmd varchar(100);
     dcl-s stm2 varchar(100);
     dcl-s line1 varchar(200);
+    dcl-s error like(error_t);
 
     // Trying to create the source member
     file = %trim(library) + '/' + %trim(srcpf);
     filedot = %trim(library) + '.' + %trim(srcpf);
 
-    BIRDIE_createSRCPFmember(file:member:text:type);
+    error = BIRDIE_createSRCPFmember(file:member:text:type);
+    if error <> *blanks;
+        return error;
+    endif;
 
-    BIRDIE_createALIAStomember(filedot:member);
+    error = BIRDIE_createALIAStomember(filedot:member);
+    if error <> *blanks;
+        return error;
+    endif;
 
-    stm2 = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
+    error = BIRDIE_insertIntoTempFile(lineDS:numlines);
+    if error <> *blanks;
+        return error;
+    endif;
 
-    exec sql
-        prepare saddl from :stm2;
+    error = BIRDIE_removesALIAStomember();
+    if error <> *blanks;
+        return error;
+    endif;
 
-    for num1 = 1 to numlines;
-        line1 = lineDS(num).line;
-        exec sql
-            execute saddl using :num1 , :line1;
-
-    endfor;
-
-    BIRDIE_removesALIAStomember();
+    return error;
 
 end-proc;
 
@@ -352,12 +418,12 @@ dcl-proc BIRDIE_addFirstLinesPrototype;
     dcl-s error like(error_t);
     dcl-s file char(21);
     dcl-s filedot char(21);
-    dcl-s num2 zoned(3);
+    dcl-s num2 int(10);
     dcl-s cmd varchar(100);
-    dcl-s statment3 varchar(100);
+    dcl-s stm3 varchar(100);
     dcl-s line2 like(line_t);
-    dcl-ds linesDS like(lines_t) dim(*auto:100);
-    dcl-s numlines zoned(3);
+    dcl-ds linesDS likeds(lines_t) dim(*auto:100);
+    dcl-s numlines zoned(5);
 
     monitor;
         %elem(linesDS) = 0;
@@ -380,17 +446,10 @@ dcl-proc BIRDIE_addFirstLinesPrototype;
             return error;
         endif;
 
-        statement3 = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
-
-        exec sql
-            prepare saddflp from :statement3;
-
-        for num2 = 1 to numlines;
-            line2 = lineDS(x1).line;
-            exec sql
-                execute saddflp using :num2 , :line2;
-
-        endfor;
+        error = BIRDIE_insertIntoTempFile(linesDS:numlines);
+        if error <> *blanks;
+            return error;
+        endif;
 
         error = BIRDIE_removesALIAStomember();
         if error <> *blanks;
@@ -422,10 +481,9 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
     dcl-s filedot char(21);
     dcl-s num3 int(10);
     dcl-s cmd varchar(100);
-    dcl-s stm4 varchar(100) inz('INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )');
     dcl-s line3 like(line_t);
-    dcl-ds linesDS like(lines_t) dim(*auto:100);
-    dcl-s numlines zoned(3);
+    dcl-ds linesDS likeds(lines_t) dim(*auto:100);
+    dcl-s numlines zoned(5);
 
     monitor;
         %elem(linesDS) = 0;
@@ -451,15 +509,10 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
             return error;
         endif;
 
-        exec sql
-            prepare saddlr from :stm4;
-
-        for num3 = 1 to numlines;
-            line3 = lineDS(num3).line;
-            exec sql
-                execute saddlr using :num3 , :line3;
-
-        endfor;
+        error = BIRDIE_insertIntoTempFile(linesDS:numlines);
+        if error <> *blanks;
+            return error;
+        endif;
 
         error = BIRDIE_removesALIAStomember();
         if error <> *blanks;
@@ -485,8 +538,12 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     end-pi;
     dcl-ds fileDS likeds(file_t) dim(*auto:100);
     dcl-ds templateDS likeds(lines_t) dim(*auto:100);
+    dcl-ds protoDS likeds(lines_t) dim(*auto:100);
+    dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
     dcl-s numfields zoned(3);
-    dcl-s linestemplate zoned(3);
+    dcl-s linestemplate zoned(5);
+    dcl-s linesproto zoned(5);
+    dcl-s linesprocedure zoned(5);
     dcl-s name char(10);
     dcl-s fileh char(10);
     dcl-s error like(error_t);

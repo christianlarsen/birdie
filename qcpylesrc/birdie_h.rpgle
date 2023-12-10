@@ -55,7 +55,7 @@ end-pr;
 // 
 // BIRDIE_addLinestoSource : Add lines to indicated source
 //
-dcl-pr BIRDIE_addLinestoSource;
+dcl-pr BIRDIE_addLinestoSource like(error_t);
     library char(10) const;
     srcpf char(10) const;
     member char(10) const;
