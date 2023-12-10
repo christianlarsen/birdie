@@ -1,6 +1,3 @@
 STRPGMEXP SIGNATURE('BIRDIE_1.0') PGMLVL(*CURRENT)
-export symbol(BIRDIE_getFileInfo)
-export symbol(BIRDIE_createTemplate)
-export symbol(BIRDIE_createFunction)
 export symbol(BIRDIE_createSrcSRVPGM)
 ENDPGMEXP

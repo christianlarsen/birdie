@@ -6,7 +6,7 @@ ctl-opt nomain;
 // 
 // BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
 //
-dcl-proc BIRDIE_getFileInfo export;
+dcl-proc BIRDIE_getFileInfo;
     dcl-pi *n like(error_t);
         library char(10) const;
         file char(10) const;
@@ -63,9 +63,34 @@ dcl-proc BIRDIE_getFileInfo export;
 end-proc;
 
 // 
+// BIRDIE_createErrorTemplate : Creates template for the error_t type.
+//
+dcl-proc BIRDIE_createErrorTemplate;
+    dcl-pi *n like(error_t);
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+    dcl-s error like(error_t);
+
+    monitor;
+        numlines = 0;
+        linesDS(1).line = CNST_DCL_S + CNST_SPC + 'error_t' + CNST_SPC + CNST_CHAR_1 + ';';
+        linesDS(2).line = *blanks;
+        numlines = 2;
+
+    on-error;
+        error = 'S';
+        return error;
+    endmon;
+
+    return error;
+
+end-proc;
+
+// 
 // BIRDIE_createTemplate : Creates template for the structure of the file in fileDS.
 //
-dcl-proc BIRDIE_createTemplate export;
+dcl-proc BIRDIE_createTemplate;
     dcl-pi *n like(error_t);
         name varchar(50) const;
         fileDS likeds(file_t) dim(100) options(*varsize);
@@ -78,41 +103,43 @@ dcl-proc BIRDIE_createTemplate export;
     dcl-s error like(error_t);
 
     monitor;
-
-    numlines = 0;
-
-    linesDS(1).line = CNST_DCL_DS + ' ' + 
-    %trim(%lower(name)) +'_t ' + CNST_QUALIFIED + ' ' + CNST_TEMPLATE + ';';
-    linesDS(numfields + 2).line = CNST_END_DS + ';';
-    numlines += 2;
-
-    for line = 1 to numfields;
+        // Initialize number of lines written
+        numlines = 0;
+        
         numlines += 1;
+        linesDS(1).line = CNST_DCL_DS + CNST_SPC + %trim(%lower(name)) +'_t ' + CNST_QUALIFIED + CNST_SPC + CNST_TEMPLATE + ';';
+        
+        for line = 1 to numfields;
+            
+            // Name of the field
+            numlines += 1;
+            if fileDS(line).field <> *blanks;
+                linesDS(numlines).line = TAB + %trim(%lower(fileDS(line).field));
+            else;
+                linesDS(numlines).line = TAB + %trim(%lower(fileDS(line).field_short));
+            endif;
+            // Type
+            select;
+            when fileDS(line).type = 'CHAR';
+                linesDS(numlines).line += CNST_SPC + CNST_CHAR;
+            when fileDS(line).type = 'NUMERIC';
+                linesDS(numlines).line += CNST_SPC + CNST_ZONED;
+            // ??????
 
-        // Name of the field
-        if fileDS(line).field <> *blanks;
-            linesDS(line + 1).line = TAB + %trim(%lower(fileDS(line).field));
-        else;
-            linesDS(line + 1).line = TAB + %trim(%lower(fileDS(line).field_short));
-        endif;
-        // Type
-        select;
-        when fileDS(line).type = 'CHAR';
-            linesDS(line + 1).line += ' ' + CNST_CHAR;
-        when fileDS(line).type = 'NUMERIC';
-            linesDS(line + 1).line += ' ' + CNST_ZONED;
-        // ??????
-        endsl;
-        // Length
-        linesDS(line + 1).line += %trim(%editc(fileDS(line).length:'Z'));
-        if fileDS(line).numeric_scale = 0;
-            linesDS(line + 1).line += ');';
-        else;
-            linesDS(line + 1).line += ':' + 
-            %trim(%editc(fileDS(line).numeric_scale:'Z')) + ');';
-        endif;        
+            endsl;
+            // Length
+            linesDS(numlines).line += %trim(%editc(fileDS(line).length:'Z'));
+            if fileDS(line).numeric_scale = 0;
+                linesDS(numlines).line += ');';
+            else;
+                linesDS(numlines).line += ':' + %trim(%editc(fileDS(line).numeric_scale:'Z')) + ');';
+            endif;        
 
-    endfor;
+        endfor;
+        numlines += 1;
+        linesDS(numlines).line = CNST_END_DS + ';';
+        numlines += 1;
+        linesDS(numlines).line = *blanks;
     on-error;
         error = 'S';
     endmon;
@@ -160,42 +187,59 @@ dcl-proc BIRDIE_createFunctionAdd;
     select;
     // Prototype
     when type = 'P';
+        // Line 1
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = CNST_DCL_PR + ' ' +
-        %trim(%upper(name)) + CNST_ADD + ' ' + CNST_CHAR_1 + ';';
+        // Line 2
+        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_CHAR_1 + ';';
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + 'struct' + ' ' + CNST_LIKEDS + 
-        %trim(%lower(name)) + '_t) ' + CNST_CONST +';';
+        // Line 3
+        line = TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST +';';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 4
         BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
 
     // Procedure
     when type = 'R';
+        // Line 1
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = CNST_DCL_PROC + ' ' + %trim(%upper(name)) + CNST_ADD + ' ' + CNST_EXPORT + ';';
+        // Line 2
+        line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_EXPORT + ';';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 3
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = TAB + CNST_DCL_PI + ' *n ' + CNST_CHAR_1 + ';';
+        // Line 4
+        line = TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + TAB + 'struct' + ' ' + 
-        CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';
+        // Line 5
+        line = TAB + TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';        
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 6
         line = TAB + CNST_END_PI + ';';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 7
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = TAB + 'dcl-s error ' + CNST_CHAR_1 + ' inz('' '');';
+        // Line 8
+        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t) inz('' '');';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 9
         BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 10
         line = TAB + 'exec sql';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 11
         line = TAB + TAB + 'insert into ' + name;
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 12
         line = TAB + TAB + TAB + 'values ( :struct );';
         BIRDIE_addLine(line:linesDS:numlines);
+        // Line 13
         BIRDIE_addLine(*blanks:linesDS:numlines);        
+        // Line 14
         line = TAB + 'return error;';
         BIRDIE_addLine(line:linesDS:numlines);        
+        // Line 15
         BIRDIE_addLine(*blanks:linesDS:numlines);        
+        // Line 16
         line = CNST_END_PROC + ';';
         BIRDIE_addLine(line:linesDS:numlines);
     endsl;
@@ -210,7 +254,7 @@ end-proc;
 // 
 // BIRDIE_createFunction : Creates function/procedure
 //
-dcl-proc BIRDIE_createFunction export;
+dcl-proc BIRDIE_createFunction;
     dcl-pi *n like(error_t);
         code zoned(2) const;
         type char(1) const;
@@ -353,7 +397,7 @@ end-proc;
 // 
 // BIRDIE_addLinestoSource : Add lines to indicated source
 //
-dcl-proc BIRDIE_addLinestoSource export;
+dcl-proc BIRDIE_addLinestoSource;
     dcl-pi *n like(error_t);
         library char(10) const;
         srcpf char(10) const;
@@ -568,6 +612,13 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         endif;
         %elem(fileDS:*keep) = numfields;
 
+        // Creates prototypes:
+        // Adds first lines to prototype source
+        error = BIRDIE_addFirstLinesPrototype(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file));
+        if error <> *blanks;
+            return error;
+        endif;
+        // Adds templates
         // Creates template for data type (structure of the file)
         %elem(templateDS) = 0;
         linestemplate = 0;
@@ -576,15 +627,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(templateDS:*keep) = linestemplate;
-
-        // Creates prototypes:
-        // Adds first lines to prototype source
-        error = BIRDIE_addFirstLinesPrototype(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file));
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
         if error <> *blanks;
             return error;
         endif;
-        // Adds templates
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file):templateDS:linestemplate);
+        // Creates template for error_t
+        %elem(templateDS) = 0;
+        linestemplate = 0;
+        error = BIRDIE_createErrorTemplate(templateDS:linestemplate);
+        if error <> *blanks;
+            return error;
+        endif;
+        %elem(templateDS:*keep) = linestemplate;
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
         if error <> *blanks;
             return error;
         endif;
