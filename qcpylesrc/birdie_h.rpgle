@@ -9,6 +9,7 @@ dcl-ds file_t qualified template;
     numeric_scale int(10);
     column_text varchar(50);
     column_heading varchar(60);
+    isprimary char(1);
 end-ds;
 
 dcl-s line_t varchar(200) template;

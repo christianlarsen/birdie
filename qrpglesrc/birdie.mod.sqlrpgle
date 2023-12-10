@@ -17,6 +17,10 @@ dcl-proc BIRDIE_getFileInfo;
     dcl-s maxRows zoned(5);
     dcl-s file_p like(file);
     dcl-s library_p like(library);
+    dcl-s constraint varchar(50);
+    dcl-s constraint_type varchar(50);
+    dcl-s field char(128);
+    dcl-s z zoned(3);
 
     monitor;
 
@@ -57,6 +61,29 @@ dcl-proc BIRDIE_getFileInfo;
     if numfields <= 0;
         error = 'S';
     endif;
+
+    for z = 1 to numfields;
+        field = fileDS(z).field;
+        constraint = *blanks;
+        exec sql
+            select constraint_name into :constraint
+            from qsys2.syskeycst
+            where system_table_name = :file_p and
+                  system_table_schema = :library_p and
+                  column_name = :field;
+        if constraint <> *blanks;
+            constraint_type = *blanks;
+            exec sql
+                select constraint_type into :constraint_type
+                from qsys2.syscst
+                where system_table_name = :file_p and
+                    system_table_schema = :library_p and
+                    constraint_name = :constraint;
+            if constraint_type = 'PRIMARY KEY';
+                fileDS(z).isprimary = 'S';
+            endif;
+        endif;
+    endfor;
     
     return error;
         
@@ -582,10 +609,6 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         library char(10) const;
         file char(10) const;
     end-pi;
-    dcl-ds fileDS likeds(file_t) dim(*auto:100);
-    dcl-ds templateDS likeds(lines_t) dim(*auto:100);
-    dcl-ds protoDS likeds(lines_t) dim(*auto:100);
-    dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
     dcl-s numfields zoned(3);
     dcl-s linestemplate zoned(5);
     dcl-s linesproto zoned(5);
@@ -593,6 +616,10 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-s name char(10);
     dcl-s fileh char(10);
     dcl-s error like(error_t);
+    dcl-ds fileDS likeds(file_t) dim(*auto:100);
+    dcl-ds templateDS likeds(lines_t) dim(*auto:100);
+    dcl-ds protoDS likeds(lines_t) dim(*auto:100);
+    dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
 
     monitor;
 
@@ -618,6 +645,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         if error <> *blanks;
             return error;
         endif;
+
         // Adds templates
         // Creates template for data type (structure of the file)
         %elem(templateDS) = 0;
@@ -680,7 +708,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         if error <> *blanks;
             return error;
         endif;
-        // .... more prototypes.....
+        // .... more procedures.....
 
 
     on-error;
