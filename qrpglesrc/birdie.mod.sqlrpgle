@@ -81,8 +81,9 @@ dcl-proc BIRDIE_createTemplate export;
 
     numlines = 0;
 
-    linesDS(1).line = 'dcl-ds ' + %lower(name) +'_t qualified template;';
-    linesDS(numfields + 2).line = 'end-ds;';
+    linesDS(1).line = CNST_DCL_DS + ' ' + 
+    %trim(%lower(name)) +'_t ' + CNST_QUALIFIED + ' ' + CNST_TEMPLATE + ';';
+    linesDS(numfields + 2).line = CNST_END_DS + ';';
     numlines += 2;
 
     for line = 1 to numfields;
@@ -90,16 +91,16 @@ dcl-proc BIRDIE_createTemplate export;
 
         // Name of the field
         if fileDS(line).field <> *blanks;
-            linesDS(line + 1).line = TAB + %lower(fileDS(line).field);
+            linesDS(line + 1).line = TAB + %trim(%lower(fileDS(line).field));
         else;
-            linesDS(line + 1).line = TAB + %lower(fileDS(line).field_short);
+            linesDS(line + 1).line = TAB + %trim(%lower(fileDS(line).field_short));
         endif;
         // Type
         select;
         when fileDS(line).type = 'CHAR';
-            linesDS(line + 1).line += ' char(';
+            linesDS(line + 1).line += ' ' + CNST_CHAR;
         when fileDS(line).type = 'NUMERIC';
-            linesDS(line + 1).line += ' zoned(';
+            linesDS(line + 1).line += ' ' + CNST_ZONED;
         // ??????
         endsl;
         // Length
@@ -160,26 +161,29 @@ dcl-proc BIRDIE_createFunctionAdd;
     // Prototype
     when type = 'P';
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = 'dcl-pr ' + %upper(name) + '_Add char(1);';
+        line = CNST_DCL_PR + ' ' +
+        %trim(%upper(name)) + CNST_ADD + ' ' + CNST_CHAR_1 + ';';
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + %lower(name) + ' likeds(' + %lower(name) + '_t);';
+        line = TAB + 'struct' + ' ' + CNST_LIKEDS + 
+        %trim(%lower(name)) + '_t) ' + CNST_CONST +';';
         BIRDIE_addLine(line:linesDS:numlines);
-        BIRDIE_addLine('end-pr;':linesDS:numlines);
+        BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
 
     // Procedure
     when type = 'R';
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = 'dcl-proc ' + %upper(name) + '_Add export;';
+        line = CNST_DCL_PROC + ' ' + %trim(%upper(name)) + CNST_ADD + ' ' + CNST_EXPORT + ';';
         BIRDIE_addLine(line:linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = TAB + 'dcl-pi *n char(1);';
+        line = TAB + CNST_DCL_PI + ' *n ' + CNST_CHAR_1 + ';';
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + TAB + %lower(name) + ' likeds(' + %lower(name) + '_t) const;';
+        line = TAB + TAB + 'struct' + ' ' + 
+        CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + 'end-pi;';
+        line = TAB + CNST_END_PI + ';';
         BIRDIE_addLine(line:linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);
-        line = TAB + 'dcl-s error char(1) inz(" ");';
+        line = TAB + 'dcl-s error ' + CNST_CHAR_1 + ' inz('' '');';
         BIRDIE_addLine(line:linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);
         line = TAB + 'exec sql';
@@ -190,8 +194,11 @@ dcl-proc BIRDIE_createFunctionAdd;
         BIRDIE_addLine(line:linesDS:numlines);
         // Add values from structure
         for a = 1 to numfields;
-            line = TAB + TAB + TAB + ':' + name + '.' + 
-            fileDS(a).field_short + ' , ';
+            line = TAB + TAB + TAB + ':' + 'struct' + '.' + 
+            %trim(%lower(fileDS(a).field_short));
+            if a < numfields;
+                line = %trim(line) + ' ,';
+            endif;
             BIRDIE_addLine(line:linesDS:numlines);    
         endfor;
         line = TAB + TAB + ');';
@@ -200,7 +207,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         line = TAB + 'return error;';
         BIRDIE_addLine(line:linesDS:numlines);        
         BIRDIE_addLine(*blanks:linesDS:numlines);        
-        line = 'end-proc;';
+        line = CNST_END_PROC + ';';
         BIRDIE_addLine(line:linesDS:numlines);
     endsl;
     on-error;
@@ -363,7 +370,7 @@ dcl-proc BIRDIE_addLinestoSource export;
         srcpf char(10) const;
         member char(10) const;
         type char(10) const;
-        text char(50) const;
+        text char(50) const options(*omit);
         lineDS likeds(lines_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
@@ -374,13 +381,20 @@ dcl-proc BIRDIE_addLinestoSource export;
     dcl-s cmd varchar(100);
     dcl-s stm2 varchar(100);
     dcl-s line1 varchar(200);
+    dcl-s text_p char(50);
     dcl-s error like(error_t);
 
     // Trying to create the source member
     file = %trim(library) + '/' + %trim(srcpf);
     filedot = %trim(library) + '.' + %trim(srcpf);
 
-    error = BIRDIE_createSRCPFmember(file:member:text:type);
+    if %omitted(text);
+        text_p = *blanks;
+    else;
+        text_p = text;
+    endif;
+
+    error = BIRDIE_createSRCPFmember(file:member:text_p:type);
     if error <> *blanks;
         return error;
     endif;
@@ -429,8 +443,7 @@ dcl-proc BIRDIE_addFirstLinesPrototype;
         %elem(linesDS) = 0;
 
         linesDS(1).line = '**free';
-        linesDS(2).line = *blanks;
-        numlines = 2;
+        numlines = 1;
 
         // Trying to create the source member
         file = %trim(library) + '/' + %trim(srcpf);
@@ -581,6 +594,11 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         if error <> *blanks;
             return error;
         endif;
+        // Adds templates
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file):templateDS:linestemplate);
+        if error <> *blanks;
+            return error;
+        endif;
 
         // Adds prototypes to QCPYLESRC
         // number "1" (add), "P" (prototype) into protoDS
@@ -591,7 +609,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(protoDS:*keep) = linesproto;    
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file):protoDS:linesproto);
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
         if error <> *blanks;
             return error;
         endif;
@@ -600,7 +618,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
 
         // Creates procedures:
         // Adds first lines to procedures source
-        error = BIRDIE_addFirstLinesProcedure(library:'QRPGLERC':file:'RPGLE':'Procedures for ' + %upper(file));
+        error = BIRDIE_addFirstLinesProcedure(library:'QRPGLESRC':file:'SQLRPGLE':'Procedures for ' + %upper(file));
         if error <> *blanks;
             return error;
         endif;
@@ -614,7 +632,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(procedureDS:*keep) = linesprocedure; 
-        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':fileh:'RPGLE':'Procedures for ' + %upper(file):procedureDS:linesprocedure);
+        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
         if error <> *blanks;
             return error;
         endif;
