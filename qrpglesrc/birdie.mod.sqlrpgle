@@ -190,18 +190,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         BIRDIE_addLine(line:linesDS:numlines);
         line = TAB + TAB + 'insert into ' + name;
         BIRDIE_addLine(line:linesDS:numlines);
-        line = TAB + TAB + TAB + 'values (';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Add values from structure
-        for a = 1 to numfields;
-            line = TAB + TAB + TAB + ':' + 'struct' + '.' + 
-            %trim(%lower(fileDS(a).field_short));
-            if a < numfields;
-                line = %trim(line) + ' ,';
-            endif;
-            BIRDIE_addLine(line:linesDS:numlines);    
-        endfor;
-        line = TAB + TAB + ');';
+        line = TAB + TAB + TAB + 'values ( :struct );';
         BIRDIE_addLine(line:linesDS:numlines);
         BIRDIE_addLine(*blanks:linesDS:numlines);        
         line = TAB + 'return error;';
