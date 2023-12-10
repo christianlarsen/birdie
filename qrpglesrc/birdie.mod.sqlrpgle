@@ -160,7 +160,11 @@ dcl-proc BIRDIE_createTemplate;
                 linesDS(numlines).line += ');';
             else;
                 linesDS(numlines).line += ':' + %trim(%editc(fileDS(line).numeric_scale:'Z')) + ');';
-            endif;        
+            endif;       
+            // If primary key, indicates
+            if fileDS(line).isprimary = 'S';
+                linesDS(numlines).line += CNST_SPC + CNST_SPC + '// Primary key';
+            endif; 
 
         endfor;
         numlines += 1;
@@ -616,6 +620,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-s name char(10);
     dcl-s fileh char(10);
     dcl-s error like(error_t);
+    dcl-s z zoned(5);
     dcl-ds fileDS likeds(file_t) dim(*auto:100);
     dcl-ds templateDS likeds(lines_t) dim(*auto:100);
     dcl-ds protoDS likeds(lines_t) dim(*auto:100);
@@ -638,6 +643,16 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(fileDS:*keep) = numfields;
+        // Returns error if there is no primary key in the file
+        error = 'S';
+        for z = 1 to numfields;
+            if fileDS(z).isprimary = 'S';
+                error = *blanks;
+            endif;
+        endfor;
+        if error <> *blanks;
+            return error;
+        endif;
 
         // Creates prototypes:
         // Adds first lines to prototype source
