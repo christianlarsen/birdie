@@ -5,7 +5,7 @@ bnddir('CLV1/BIRDIE');
 /include "/home/CLV/birdie/qcpylesrc/birdie_h.rpgle"
 
 dcl-proc main;
-    dcl-pi *n;
+    dcl-pi main;
         library char(10);
         file char(10);
     end-pi;

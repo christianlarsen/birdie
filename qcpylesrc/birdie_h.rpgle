@@ -64,3 +64,11 @@ dcl-pr BIRDIE_addLinestoSource like(error_t);
     lineDS likeds(lines_t) dim(1000) options(*varsize);
     numlines zoned(5);
 end-pr;
+
+//
+// BIRDIE_createSrcSRVPGM : Create sources for service program
+//
+dcl-pr BIRDIE_createSrcSRVPGM like(error_t);
+    library char(10) const;
+    file char(10) const;
+end-pr;
