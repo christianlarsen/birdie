@@ -1015,7 +1015,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-pi *n like(error_t);
         library char(10) const;
         file char(10) const;
+        createSRVPGM char(1) const;
+        qcpyspf char(10) options(*nopass);
+        qrpglespf char(10) options(*nopass);
+        qsrvspf char(10) options(*nopass);
     end-pi;
+    // QCMDEXC - Executes CMD
+    dcl-pr QCMDEXC extpgm('QCMDEXC');
+        *n char(320);
+        *n packed(15:5);
+    end-pr;
+    dcl-s command char(320);
+    dcl-s length packed(15:5);
+
     dcl-s numfields zoned(3);
     dcl-s linestemplate zoned(5);
     dcl-s linesproto zoned(5);
@@ -1024,13 +1036,31 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-s fileh char(10);
     dcl-s error like(error_t);
     dcl-s z zoned(5);
+    dcl-s qcpyspfp char(10);
+    dcl-s qrpglespfp char(10);
+    dcl-s qsrvspfp char(10);
     dcl-ds fileDS likeds(file_t) dim(*auto:100);
     dcl-ds templateDS likeds(lines_t) dim(*auto:100);
     dcl-ds protoDS likeds(lines_t) dim(*auto:100);
     dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
 
     monitor;
+        // Controls number of parameters
+        select;
+        when %parms = 6;
+            qcpyspfp = qcpyspf;
+            qrpglespfp = qrpglespf;
+            qsrvspfp = qsrvspf;
+        when %parms = 3;
+            qcpyspfp = 'QCPYLESRC';
+            qrpglespfp = 'QRPGLESRC';
+            qsrvspfp = 'QSRVSRC';
+        other;
+            error = *on;
+            return error;
+        endsl;
 
+        // Name of table must be 8 characters length or less
         name = %lower(file);
         if %len(%trim(file)) > 8;
             error = *on;
@@ -1046,7 +1076,8 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(fileDS:*keep) = numfields;
-        // Returns error if there is no primary key in the file
+
+        // Checks for primary key in the file
         error = *on;
         for z = 1 to numfields;
             if fileDS(z).isprimary;
@@ -1058,15 +1089,15 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
 
-        // Creates prototypes:
+        // Creates prototypes
         // Adds first lines to prototype source
-        error = BIRDIE_addFirstLinesPrototype(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file));
+        error = BIRDIE_addFirstLinesPrototype(library:qcpyspfp:fileh:'RPGLE':'Headers for ' + %upper(file));
         if error;
             return error;
         endif;
 
         // Adds templates
-        // Creates template for data type (structure of the file)
+        // - Creates template for data type (structure of the file)
         %elem(templateDS) = 0;
         linestemplate = 0;
         error = BIRDIE_createTemplate(name:fileDS:numfields:templateDS:linestemplate);
@@ -1074,11 +1105,12 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(templateDS:*keep) = linestemplate;
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
+        error = BIRDIE_addLinestoSource(library:qcpyspfp:fileh:'RPGLE':*omit:templateDS:linestemplate);
         if error;
             return error;
         endif;
-        // Creates template for error_t
+
+        // - Creates template for error_t
         %elem(templateDS) = 0;
         linestemplate = 0;
         error = BIRDIE_createErrorTemplate(templateDS:linestemplate);
@@ -1086,12 +1118,12 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(templateDS:*keep) = linestemplate;
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
+        error = BIRDIE_addLinestoSource(library:qcpyspfp:fileh:'RPGLE':*omit:templateDS:linestemplate);
         if error;
             return error;
         endif;
 
-        // Adds prototypes to QCPYLESRC
+        // Adds prototypes to QCPYLESRC (or the SRCPF indicated in PARMS)
         // number "1" (add), "P" (prototype) into protoDS
         %elem(protoDS) = 0;
         linesproto = 0;
@@ -1100,7 +1132,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(protoDS:*keep) = linesproto;    
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
+        error = BIRDIE_addLinestoSource(library:qcpyspfp:fileh:'RPGLE':*omit:protoDS:linesproto);
         if error;
             return error;
         endif;
@@ -1113,7 +1145,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(protoDS:*keep) = linesproto;    
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
+        error = BIRDIE_addLinestoSource(library:qcpyspfp:fileh:'RPGLE':*omit:protoDS:linesproto);
         if error;
             return error;
         endif;
@@ -1126,22 +1158,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(protoDS:*keep) = linesproto;    
-        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
+        error = BIRDIE_addLinestoSource(library:qcpyspfp:fileh:'RPGLE':*omit:protoDS:linesproto);
         if error;
             return error;
         endif;
-
-        // .... more prototypes.....
-
 
         // Creates procedures:
         // Adds first lines to procedures source
-        error = BIRDIE_addFirstLinesProcedure(library:'QRPGLESRC':file:'SQLRPGLE':'Procedures for ' + %upper(file));
+        error = BIRDIE_addFirstLinesProcedure(library:qrpglespfp:file:'SQLRPGLE':'Procedures for ' + %upper(file));
         if error;
             return error;
         endif;
 
-        // Adds procedures to QRPGLESRC
+        // Adds procedures to QRPGLESRC (or the SRCPF indicated in PARMS)
         // number "1" (add), "R" (procedure) into procedureDS
         %elem(procedureDS) = 0;
         linesprocedure = 0; 
@@ -1150,7 +1179,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(procedureDS:*keep) = linesprocedure; 
-        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
+        error = BIRDIE_addLinestoSource(library:qrpglespfp:file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
         if error;
             return error;
         endif;
@@ -1163,7 +1192,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(procedureDS:*keep) = linesprocedure; 
-        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
+        error = BIRDIE_addLinestoSource(library:qrpglespfp:file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
         if error;
             return error;
         endif;
@@ -1176,12 +1205,25 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
         %elem(procedureDS:*keep) = linesprocedure; 
-        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
+        error = BIRDIE_addLinestoSource(library:qrpglespfp:file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
         if error;
             return error;
         endif;
-        // .... more procedures.....
 
+
+        // If indicated, the program creates automatically the MODULE
+        if createSRVPGM = 'Y';
+        
+            // Executes 
+            // CRTSQLRPGI ...
+            command = 'CRTSQLRPGI OBJ(*CURLIB/' + 
+               %trim(%upper(file)) + ') SRCFILE(*LIBL/' +
+               %trim(%upper(qrpglespfp)) + ') SRCMBR(' +
+               %trim(%upper(file)) + ') COMMIT(*NONE) OBJTYPE(*MODULE) RPGPPOPT(*LVL2)';
+            length = %len(%trim(command));
+            QCMDEXC(command:length);
+
+        endif;
 
     on-error;
         error = *on;

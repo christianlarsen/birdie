@@ -52,4 +52,8 @@ dcl-c CNST_EXPORT 'export';
 dcl-pr BIRDIE_createSrcSRVPGM like(error_t);
     library char(10) const;
     file char(10) const;
+    createSRVPGM char(1) const;
+    qcpyspf char(10) options(*nopass);
+    qrpglespf char(10) options(*nopass);
+    qsrvspf char(10) options(*nopass);
 end-pr;
