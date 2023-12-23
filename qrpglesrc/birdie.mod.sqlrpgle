@@ -1219,7 +1219,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             command = 'CRTSQLRPGI OBJ(*CURLIB/' + 
                %trim(%upper(file)) + ') SRCFILE(*LIBL/' +
                %trim(%upper(qrpglespfp)) + ') SRCMBR(' +
-               %trim(%upper(file)) + ') COMMIT(*NONE) OBJTYPE(*MODULE) RPGPPOPT(*LVL2)';
+               %trim(%upper(file)) + ') COMMIT(*NONE) OBJTYPE(*MODULE) RPGPPOPT(*LVL2) DBGVIEW(*SOURCE)';
             length = %len(%trim(command));
             QCMDEXC(command:length);
 

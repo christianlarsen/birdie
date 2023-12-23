@@ -3,7 +3,7 @@ BIN_LIB=CLV1
 LIBLIST=$(BIN_LIB) CLV1
 SHELL=/QOpenSys/usr/bin/qsh
 
-all: birdie01.rpgle birdie.mod.sqlrpgle 
+all: birdie.rpgle birdie.mod.sqlrpgle 
 
 %.mod.sqlrpgle:
 	system -s "CHGATR OBJ('/home/CLV/birdie/qrpglesrc/$*.mod.sqlrpgle') ATR(*CCSID) VALUE(1252)"
