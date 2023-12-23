@@ -47,6 +47,11 @@ dcl-proc BIRDIE_getFileInfo;
         exec sql
             fetch c1 for :maxRows rows into :fileDS;
 
+        if sqlcod <> 0;
+            error = 'S';
+            return error;
+        endif;
+
         exec sql
             get diagnostics 
                 :numfields = row_count;
@@ -71,6 +76,10 @@ dcl-proc BIRDIE_getFileInfo;
             where system_table_name = :file_p and
                   system_table_schema = :library_p and
                   column_name = :field;
+        if sqlcod <> 0;
+            error = 'S';
+            return error;
+        endif;
         if constraint <> *blanks;
             constraint_type = *blanks;
             exec sql
@@ -79,6 +88,10 @@ dcl-proc BIRDIE_getFileInfo;
                 where system_table_name = :file_p and
                     system_table_schema = :library_p and
                     constraint_name = :constraint;
+            if sqlcod <> 0;
+                error = 'S';
+                return error;
+            endif;
             if constraint_type = 'PRIMARY KEY';
                 fileDS(z).isprimary = 'S';
             endif;
