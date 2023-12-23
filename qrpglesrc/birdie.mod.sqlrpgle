@@ -1032,6 +1032,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-s linestemplate zoned(5);
     dcl-s linesproto zoned(5);
     dcl-s linesprocedure zoned(5);
+    dcl-s linesfunctions zoned(5);
     dcl-s name char(10);
     dcl-s fileh char(10);
     dcl-s error like(error_t);
@@ -1043,6 +1044,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-ds templateDS likeds(lines_t) dim(*auto:100);
     dcl-ds protoDS likeds(lines_t) dim(*auto:100);
     dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
+    dcl-ds functionDS likeds(lines_t) dim(*auto:100);
 
     monitor;
         // Controls number of parameters
@@ -1210,8 +1212,21 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             return error;
         endif;
 
-
-        // If indicated, the program creates automatically the MODULE
+        // Creates bind source:
+        // Adds lines for the different exported functions
+        %elem(functionDS) = 0;
+        functionDS(1).line = 'strpgmexp signature(''' + %trim(%upper(file)) + ''') pgmlvl(*current)';
+        functionDS(2).line = 'export symbol(' + %trim(%upper(name)) + '_Add)';
+        functionDS(3).line = 'export symbol(' + %trim(%upper(name)) + '_Remove)';
+        functionDS(4).line = 'export symbol(' + %trim(%upper(name)) + '_Retrieve)';
+        functionDS(5).line = 'endpgmexp';
+        linesfunctions = 5;
+        error = BIRDIE_addLinestoSource(library:qsrvspfp:file:'BND':*omit:functionDS:linesfunctions);
+        if error;
+            return error;
+        endif;
+        
+        // If indicated, the program creates automatically the SRVPGM
         if createSRVPGM = 'Y';
         
             // Executes 
@@ -1220,6 +1235,22 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
                %trim(%upper(file)) + ') SRCFILE(*LIBL/' +
                %trim(%upper(qrpglespfp)) + ') SRCMBR(' +
                %trim(%upper(file)) + ') COMMIT(*NONE) OBJTYPE(*MODULE) RPGPPOPT(*LVL2) DBGVIEW(*SOURCE)';
+            length = %len(%trim(command));
+            QCMDEXC(command:length);
+
+            // Executes
+            // CRTSRVPGM ...
+            command = 'CRTSRVPGM SRVPGM(*CURLIB/' +
+                %trim(%upper(file)) + ') MODULE(*LIBL/' +
+                %trim(%upper(file)) + ') EXPORT(*SRCFILE) SRCFILE(*LIBL/' +
+                %trim(%upper(qsrvspfp)) + ') SRCMBR( ' +
+                %trim(%upper(file)) + ')';
+            length = %len(%trim(command));
+            QCMDEXC(command:length);
+
+            // Removes module
+            command = 'DLTMOD MODULE(*LIBL/' + 
+                %trim(%upper(file)) + ')';
             length = %len(%trim(command));
             QCMDEXC(command:length);
 
