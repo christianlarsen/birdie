@@ -48,7 +48,7 @@ dcl-proc BIRDIE_getFileInfo;
             fetch c1 for :maxRows rows into :fileDS;
 
         if sqlcod <> 0;
-            error = 'S';
+            error = *on;
             return error;
         endif;
 
@@ -59,12 +59,12 @@ dcl-proc BIRDIE_getFileInfo;
         exec sql
             close c1;
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
     if numfields <= 0;
-        error = 'S';
+        error = *on;
     endif;
 
     for z = 1 to numfields;
@@ -77,7 +77,7 @@ dcl-proc BIRDIE_getFileInfo;
                   system_table_schema = :library_p and
                   column_name = :field;
         if sqlcod <> 0;
-            error = 'S';
+            error = *on;
             return error;
         endif;
         if constraint <> *blanks;
@@ -89,7 +89,7 @@ dcl-proc BIRDIE_getFileInfo;
                     system_table_schema = :library_p and
                     constraint_name = :constraint;
             if sqlcod <> 0;
-                error = 'S';
+                error = *on;
                 return error;
             endif;
             if constraint_type = 'PRIMARY KEY';
@@ -114,12 +114,12 @@ dcl-proc BIRDIE_createErrorTemplate;
 
     monitor;
         numlines = 0;
-        linesDS(1).line = CNST_DCL_S + CNST_SPC + 'error_t' + CNST_SPC + CNST_CHAR_1 + ';';
+        linesDS(1).line = CNST_DCL_S + CNST_SPC + 'error_t' + CNST_SPC + CNST_IND + ';';
         linesDS(2).line = *blanks;
         numlines = 2;
 
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -185,7 +185,7 @@ dcl-proc BIRDIE_createTemplate;
         numlines += 1;
         linesDS(numlines).line = *blanks;
     on-error;
-        error = 'S';
+        error = *on;
     endmon;
 
     return error;
@@ -288,7 +288,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         BIRDIE_addLine(line:linesDS:numlines);
     endsl;
     on-error;
-        error = 'S';
+        error = *on;
     endmon;
 
     return error;
@@ -341,7 +341,7 @@ dcl-proc BIRDIE_createSRCPFmember;
         exec sql
            call qsys2.qcmdexc(:cmd);
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -375,7 +375,7 @@ dcl-proc BIRDIE_createALIAStomember;
         exec sql
             execute salias;
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -395,7 +395,7 @@ dcl-proc BIRDIE_removesALIAStomember;
         exec sql
             DROP ALIAS QTEMP.SRCBIRDIE;
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -430,7 +430,7 @@ dcl-proc BIRDIE_insertIntoTempFile;
 
         endfor;
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -472,22 +472,22 @@ dcl-proc BIRDIE_addLinestoSource;
     endif;
 
     error = BIRDIE_createSRCPFmember(file:member:text_p:type);
-    if error <> *blanks;
+    if error;
         return error;
     endif;
 
     error = BIRDIE_createALIAStomember(filedot:member);
-    if error <> *blanks;
+    if error;
         return error;
     endif;
 
     error = BIRDIE_insertIntoTempFile(lineDS:numlines);
-    if error <> *blanks;
+    if error;
         return error;
     endif;
 
     error = BIRDIE_removesALIAStomember();
-    if error <> *blanks;
+    if error;
         return error;
     endif;
 
@@ -527,27 +527,27 @@ dcl-proc BIRDIE_addFirstLinesPrototype;
         filedot = %trim(library) + '.' + %trim(srcpf);
 
         error = BIRDIE_createSRCPFmember(file:member:text:type);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_createALIAStomember(filedot:member);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_insertIntoTempFile(linesDS:numlines);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_removesALIAStomember();
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -590,27 +590,27 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
         filedot = %trim(library) + '.' + %trim(srcpf);
 
         error = BIRDIE_createSRCPFmember(file:member:text:type);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_createALIAStomember(filedot:member);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_insertIntoTempFile(linesDS:numlines);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         error = BIRDIE_removesALIAStomember();
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
@@ -643,7 +643,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
 
         name = %lower(file);
         if %len(%trim(file)) > 8;
-            error = 'S';
+            error = *on;
             return error;
         endif;
         fileh = %trim(file) + '_H';
@@ -652,25 +652,25 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         %elem(fileDS) = 0;
         numfields = 0;
         error = BIRDIE_getFileInfo(library:file:fileDS:numfields);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         %elem(fileDS:*keep) = numfields;
         // Returns error if there is no primary key in the file
-        error = 'S';
+        error = *on;
         for z = 1 to numfields;
             if fileDS(z).isprimary = 'S';
-                error = *blanks;
+                error = *off;
             endif;
         endfor;
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
         // Creates prototypes:
         // Adds first lines to prototype source
         error = BIRDIE_addFirstLinesPrototype(library:'QCPYLESRC':fileh:'RPGLE':'Headers for ' + %upper(file));
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
@@ -679,24 +679,24 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         %elem(templateDS) = 0;
         linestemplate = 0;
         error = BIRDIE_createTemplate(name:fileDS:numfields:templateDS:linestemplate);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         %elem(templateDS:*keep) = linestemplate;
         error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         // Creates template for error_t
         %elem(templateDS) = 0;
         linestemplate = 0;
         error = BIRDIE_createErrorTemplate(templateDS:linestemplate);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         %elem(templateDS:*keep) = linestemplate;
         error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:templateDS:linestemplate);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
@@ -705,12 +705,12 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         %elem(protoDS) = 0;
         linesproto = 0;
         error = BIRDIE_createFunction(1:'P':name:fileDS:numfields:protoDS:linesproto);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         %elem(protoDS:*keep) = linesproto;    
         error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         // .... more prototypes.....
@@ -719,7 +719,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         // Creates procedures:
         // Adds first lines to procedures source
         error = BIRDIE_addFirstLinesProcedure(library:'QRPGLESRC':file:'SQLRPGLE':'Procedures for ' + %upper(file));
-        if error <> *blanks;
+        if error;
             return error;
         endif;
 
@@ -728,19 +728,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         %elem(procedureDS) = 0;
         linesprocedure = 0; 
         error = BIRDIE_createFunction(1:'R':name:fileDS:numfields:procedureDS:linesprocedure);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         %elem(procedureDS:*keep) = linesprocedure; 
         error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
-        if error <> *blanks;
+        if error;
             return error;
         endif;
         // .... more procedures.....
 
 
     on-error;
-        error = 'S';
+        error = *on;
         return error;
     endmon;
 
