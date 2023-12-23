@@ -310,6 +310,188 @@ dcl-proc BIRDIE_createFunctionAdd;
 end-proc;
 
 // 
+// BIRDIE_createFunctionRemove : Creates procedure that removes a record from the file
+//
+dcl-proc BIRDIE_createFunctionRemove;
+    dcl-pi *n like(error_t);
+        name varchar(50) const;
+        type char(1) const;
+        fileDS likeds(file_t) dim(100) options(*varsize);
+        numfields zoned(3);
+        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        numlines zoned(5);
+    end-pi;
+    dcl-c TAB '   ';
+    dcl-s a zoned(5);
+    dcl-s line like(line_t);
+    dcl-s error like(error_t);
+    dcl-s numprimary zoned(5);
+
+    monitor;
+
+    numlines = 0;
+
+    select;
+    // Prototype
+    when type = 'P';
+        // Line 1
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 2
+        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_LIKE_ERROR_T + ';';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 3(s) for different fields (primary keys)
+        for a = 1 to numfields;
+            if not fileDS(a).isprimary;
+               iter;
+            endif;
+            if fileDS(a).field <> *blanks;
+                line = TAB + %trim(%lower(fileDS(a).field));
+            else;
+                line = TAB + %trim(%lower(fileDS(a).field_short));
+            endif;
+            line += CNST_SPC;
+            // Type
+            select;
+            when fileDS(a).type = 'CHAR';
+                line += CNST_CHAR;
+            when fileDS(a).type = 'NUMERIC';
+                line += CNST_ZONED;
+            // ??????
+            endsl;
+            // Length
+            line += %trim(%editc(fileDS(a).length:'Z'));
+            if fileDS(a).numeric_scale = 0;
+                line += ') const;';
+            else;
+                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+            endif;
+            BIRDIE_addLine(line:linesDS:numlines);
+        endfor;
+        // Line 4
+        BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
+
+    // Procedure
+    when type = 'R';
+        // Let's count how many primary keys we have
+        numprimary = 0;
+        for a = 1 to numfields;
+            if not fileDS(a).isprimary;
+                iter;
+            endif;
+            numprimary += 1;
+        endfor;
+        // Line 1
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 2
+        line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_EXPORT + ';';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 3
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 4
+        line = TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 5(s) for different fields (primary keys)
+        for a = 1 to numfields;
+            if not fileDS(a).isprimary;
+               iter;
+            endif;
+            if fileDS(a).field <> *blanks;
+                line = TAB + TAB + %trim(%lower(fileDS(a).field));
+            else;
+                line = TAB + TAB + %trim(%lower(fileDS(a).field_short));
+            endif;
+            line += CNST_SPC;
+            // Type
+            select;
+            when fileDS(a).type = 'CHAR';
+                line += CNST_CHAR;
+            when fileDS(a).type = 'NUMERIC';
+                line += CNST_ZONED;
+            // ??????
+            endsl;
+            // Length
+            line += %trim(%editc(fileDS(a).length:'Z'));
+            if fileDS(a).numeric_scale = 0;
+                line += ') const;';
+            else;
+                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+            endif;
+            BIRDIE_addLine(line:linesDS:numlines);
+        endfor;
+        // Line 6
+        line = TAB + CNST_END_PI + ';';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 7
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 8
+        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 9
+        BIRDIE_addLine(*blanks:linesDS:numlines);
+        // Line 10
+        line = TAB + 'exec sql';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 11
+        line = TAB + TAB + 'delete' + CNST_SPC + %trim(name) + CNST_SPC + 'where';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 12(s)
+        for a = 1 to numfields;
+            if not fileDS(a).isprimary;
+               iter;
+            endif;
+            numprimary -= 1;
+            if fileDS(a).field <> *blanks;
+                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field));
+            else;
+                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field_short));
+            endif;
+            line += CNST_SPC + '= :';
+            if fileDS(a).field <> *blanks;
+                line += %trim(%lower(fileDS(a).field));
+            else;
+                line += %trim(%lower(fileDS(a).field_short));
+            endif;
+            if numprimary > 0;
+                line += ' and';
+            else;
+                line += ';';
+            endif;
+            BIRDIE_addLine(line:linesDS:numlines);
+        endfor;
+        // Line 14
+        BIRDIE_addLine(*blanks:linesDS:numlines);      
+        // Line 15
+        line = TAB + 'if sqlcod <> 0;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 16
+        line = TAB + TAB + 'error = *on;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 17
+        line = TAB + TAB + 'return error;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 18
+        line = TAB + 'endif;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 19
+        BIRDIE_addLine(*blanks:linesDS:numlines);      
+        // Line 20
+        line = TAB + 'return error;';
+        BIRDIE_addLine(line:linesDS:numlines);        
+        // Line 21
+        BIRDIE_addLine(*blanks:linesDS:numlines);        
+        // Line 22
+        line = CNST_END_PROC + ';';
+        BIRDIE_addLine(line:linesDS:numlines);
+    endsl;
+    on-error;
+        error = *on;
+    endmon;
+
+    return error;
+
+end-proc;
+
+// 
 // BIRDIE_createFunction : Creates function/procedure
 //
 dcl-proc BIRDIE_createFunction;
@@ -328,6 +510,9 @@ dcl-proc BIRDIE_createFunction;
     // 1=Add record to file
     when code = 1;        
         error = BIRDIE_createFunctionAdd(name:type:fileDS:numfields:linesDS:numlines);
+    // 2=Removes record from file
+    when code = 2;        
+        error = BIRDIE_createFunctionRemove(name:type:fileDS:numfields:linesDS:numlines);
     endsl;
 
     return error;
@@ -728,6 +913,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         if error;
             return error;
         endif;
+
+        // number "2" (add), "P" (prototype) into protoDS
+        %elem(protoDS) = 0;
+        linesproto = 0;
+        error = BIRDIE_createFunction(2:'P':name:fileDS:numfields:protoDS:linesproto);
+        if error;
+            return error;
+        endif;
+        %elem(protoDS:*keep) = linesproto;    
+        error = BIRDIE_addLinestoSource(library:'QCPYLESRC':fileh:'RPGLE':*omit:protoDS:linesproto);
+        if error;
+            return error;
+        endif;
         // .... more prototypes.....
 
 
@@ -743,6 +941,19 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         %elem(procedureDS) = 0;
         linesprocedure = 0; 
         error = BIRDIE_createFunction(1:'R':name:fileDS:numfields:procedureDS:linesprocedure);
+        if error;
+            return error;
+        endif;
+        %elem(procedureDS:*keep) = linesprocedure; 
+        error = BIRDIE_addLinestoSource(library:'QRPGLESRC':file:'SQLRPGLE':*omit:procedureDS:linesprocedure);
+        if error;
+            return error;
+        endif;
+
+        // number "2" (remove), "R" (procedure) into procedureDS
+        %elem(procedureDS) = 0;
+        linesprocedure = 0; 
+        error = BIRDIE_createFunction(2:'R':name:fileDS:numfields:procedureDS:linesprocedure);
         if error;
             return error;
         endif;
