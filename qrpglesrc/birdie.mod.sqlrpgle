@@ -14,7 +14,7 @@ dcl-proc BIRDIE_getFileInfo;
         numfields zoned(3);
     end-pi;
     dcl-s error like(error_t);
-    dcl-s maxRows zoned(5);
+    dcl-s maxRows zoned(3) inz(100);
     dcl-s file_p like(file);
     dcl-s library_p like(library);
     dcl-s constraint varchar(50);
@@ -26,6 +26,7 @@ dcl-proc BIRDIE_getFileInfo;
 
         library_p = %upper(library);
         file_p = %upper(file);
+
         clear fileDS;
         numfields = 0;
 
@@ -43,11 +44,10 @@ dcl-proc BIRDIE_getFileInfo;
         exec sql
             open c1;
 
-        maxRows = 100;
         exec sql
             fetch c1 for :maxRows rows into :fileDS;
 
-        if sqlcod <> 0;
+        if sqlcod <> 0 and sqlcod <> 326;
             error = *on;
             return error;
         endif;
@@ -76,7 +76,7 @@ dcl-proc BIRDIE_getFileInfo;
             where system_table_name = :file_p and
                   system_table_schema = :library_p and
                   column_name = :field;
-        if sqlcod <> 0;
+        if sqlcod <> 0 and sqlcod <> 100;
             error = *on;
             return error;
         endif;
@@ -88,12 +88,12 @@ dcl-proc BIRDIE_getFileInfo;
                 where system_table_name = :file_p and
                     system_table_schema = :library_p and
                     constraint_name = :constraint;
-            if sqlcod <> 0;
+            if sqlcod <> 0 and sqlcod <> 100;
                 error = *on;
                 return error;
             endif;
             if constraint_type = 'PRIMARY KEY';
-                fileDS(z).isprimary = 'S';
+                fileDS(z).isprimary = *on;
             endif;
         endif;
     endfor;
@@ -175,7 +175,7 @@ dcl-proc BIRDIE_createTemplate;
                 linesDS(numlines).line += ':' + %trim(%editc(fileDS(line).numeric_scale:'Z')) + ');';
             endif;       
             // If primary key, indicates
-            if fileDS(line).isprimary = 'S';
+            if fileDS(line).isprimary;
                 linesDS(numlines).line += CNST_SPC + CNST_SPC + '// Primary key';
             endif; 
 
@@ -234,10 +234,10 @@ dcl-proc BIRDIE_createFunctionAdd;
         // Line 1
         BIRDIE_addLine(*blanks:linesDS:numlines);
         // Line 2
-        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_CHAR_1 + ';';
+        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_LIKE_ERROR_T + ';';
         BIRDIE_addLine(line:linesDS:numlines);
         // Line 3
-        line = TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST +';';
+        line = TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';
         BIRDIE_addLine(line:linesDS:numlines);
         // Line 4
         BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
@@ -263,7 +263,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         // Line 7
         BIRDIE_addLine(*blanks:linesDS:numlines);
         // Line 8
-        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t) inz('' '');';
+        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
         BIRDIE_addLine(line:linesDS:numlines);
         // Line 9
         BIRDIE_addLine(*blanks:linesDS:numlines);
@@ -277,13 +277,27 @@ dcl-proc BIRDIE_createFunctionAdd;
         line = TAB + TAB + TAB + 'values ( :struct );';
         BIRDIE_addLine(line:linesDS:numlines);
         // Line 13
-        BIRDIE_addLine(*blanks:linesDS:numlines);        
+        BIRDIE_addLine(*blanks:linesDS:numlines);      
         // Line 14
+        line = TAB + 'if sqlcod <> 0;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 15
+        line = TAB + TAB + 'error = *on;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 16
+        line = TAB + TAB + 'return error;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 17
+        line = TAB + 'endif;';
+        BIRDIE_addLine(line:linesDS:numlines);
+        // Line 18
+        BIRDIE_addLine(*blanks:linesDS:numlines);      
+        // Line 19
         line = TAB + 'return error;';
         BIRDIE_addLine(line:linesDS:numlines);        
-        // Line 15
+        // Line 20
         BIRDIE_addLine(*blanks:linesDS:numlines);        
-        // Line 16
+        // Line 21
         line = CNST_END_PROC + ';';
         BIRDIE_addLine(line:linesDS:numlines);
     endsl;
@@ -659,8 +673,9 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         // Returns error if there is no primary key in the file
         error = *on;
         for z = 1 to numfields;
-            if fileDS(z).isprimary = 'S';
+            if fileDS(z).isprimary;
                 error = *off;
+                leave;
             endif;
         endfor;
         if error;

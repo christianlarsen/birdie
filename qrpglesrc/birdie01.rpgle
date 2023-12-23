@@ -12,7 +12,7 @@ dcl-proc main;
     dcl-s error like(error_t);
 
     error = BIRDIE_createSrcSRVPGM(library:file);
-    if error <> *blanks;
+    if error;
         snd-msg 'Error creating SRVPGM sources';
     endif;
 
