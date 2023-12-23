@@ -43,6 +43,7 @@ dcl-c CNST_DCL_PROC 'dcl-proc';
 dcl-c CNST_END_PROC 'end-proc';
 dcl-c CNST_ADD '_Add';
 dcl-c CNST_REMOVE '_Remove';
+dcl-c CNST_RETRIEVE '_Retrieve';
 dcl-c CNST_EXPORT 'export';
 
 //
