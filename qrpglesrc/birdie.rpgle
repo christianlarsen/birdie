@@ -11,7 +11,7 @@ dcl-proc main;
     end-pi;
     dcl-s error like(error_t);
 
-    error = BIRDIE_createSrcSRVPGM(library:file:'Y');
+    error = BIRDIE_createSrcSRVPGM(library:file:'Y':'QCPYLESRC':'QRPGLESRC':'QSRVSRC');
     if error;
         snd-msg 'Error creating SRVPGM sources';
     endif;
