@@ -33,6 +33,7 @@ dcl-c CNST_QUALIFIED 'qualified';
 dcl-c CNST_TEMPLATE 'template';
 dcl-c CNST_CHAR 'char(';
 dcl-c CNST_CHAR_1 'char(1)';
+dcl-c CNST_VARCHAR 'varchar(';
 dcl-c CNST_IND 'ind';
 dcl-c CNST_ZONED 'zoned(';
 dcl-c CNST_DCL_PR 'dcl-pr';

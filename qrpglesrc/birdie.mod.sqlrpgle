@@ -162,6 +162,8 @@ dcl-proc BIRDIE_createTemplate;
             select;
             when fileDS(line).type = 'CHAR';
                 linesDS(numlines).line += CNST_SPC + CNST_CHAR;
+            when fileDS(line).type = 'VARCHAR';
+                linesDS(numlines).line += CNST_SPC + CNST_VARCHAR;
             when fileDS(line).type = 'NUMERIC';
                 linesDS(numlines).line += CNST_SPC + CNST_ZONED;
             // ??????
@@ -354,6 +356,8 @@ dcl-proc BIRDIE_createFunctionRemove;
             select;
             when fileDS(a).type = 'CHAR';
                 line += CNST_CHAR;
+            when fileDS(a).type = 'VARCHAR';
+                line += CNST_VARCHAR;
             when fileDS(a).type = 'NUMERIC';
                 line += CNST_ZONED;
             // ??????
@@ -405,6 +409,8 @@ dcl-proc BIRDIE_createFunctionRemove;
             select;
             when fileDS(a).type = 'CHAR';
                 line += CNST_CHAR;
+            when fileDS(a).type = 'VARCHAR';
+                line += CNST_VARCHAR;
             when fileDS(a).type = 'NUMERIC';
                 line += CNST_ZONED;
             // ??????
@@ -536,6 +542,8 @@ dcl-proc BIRDIE_createFunctionRetrieve;
             select;
             when fileDS(a).type = 'CHAR';
                 line += CNST_CHAR;
+            when fileDS(a).type = 'VARCHAR';
+                line += CNST_VARCHAR;
             when fileDS(a).type = 'NUMERIC';
                 line += CNST_ZONED;
             // ??????
@@ -590,6 +598,8 @@ dcl-proc BIRDIE_createFunctionRetrieve;
             select;
             when fileDS(a).type = 'CHAR';
                 line += CNST_CHAR;
+            when fileDS(a).type = 'VARCHAR';
+                line += CNST_VARCHAR;
             when fileDS(a).type = 'NUMERIC';
                 line += CNST_ZONED;
             // ??????
