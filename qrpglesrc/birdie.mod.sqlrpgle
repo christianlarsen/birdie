@@ -965,6 +965,7 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
         member char(10) const;
         type char(10) const;
         text char(50) const;
+        qcpyspf char(10) const options(*nopass);
     end-pi;
     dcl-s error like(error_t);
     dcl-s file char(21);
@@ -972,16 +973,23 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
     dcl-s num3 int(10);
     dcl-s cmd varchar(100);
     dcl-s line3 like(line_t);
+    dcl-s qcpyspfp like(qcpyspf);
     dcl-ds linesDS likeds(lines_t) dim(*auto:100);
     dcl-s numlines zoned(5);
 
     monitor;
+        if %parms > 5;
+            qcpyspfp = %lower(qcpyspf);
+        else;
+            qcpyspfp = 'qcpylesrc';
+        endif;
+
         %elem(linesDS) = 0;
 
         linesDS(1).line = '**free';
         linesDS(2).line = 'ctl-opt nomain;';
         linesDS(3).line = *blanks;
-        linesDS(4).line = '/copy qcpylesrc,' + %trim(member) + '_h';
+        linesDS(4).line = '/copy ' + %trim(qcpyspfp) + ',' + %trim(member) + '_h';
         linesDS(5).line = *blanks;
         numlines = 5;
 
@@ -1019,16 +1027,18 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
 end-proc;
 
 // 
-// BIRDIE_createSrcSRVPGM : Creates sources for SRVPGM
+// BIRDIE_createSrcSRVPGM : Creates sources and object of a SRVPGM giving a file.
 //
 dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-pi *n like(error_t);
         library char(10) const;
         file char(10) const;
         createSRVPGM char(1) const;
-        qcpyspf char(10) options(*nopass);
-        qrpglespf char(10) options(*nopass);
-        qsrvspf char(10) options(*nopass);
+        qcpyspf char(10) const options(*nopass);
+        qrpglespf char(10) const options(*nopass);
+        qsrvspf char(10) const options(*nopass);
+        fileDS_parm likeds(file_t) dim(100) options(*varsize:*nopass);
+        numberFields_parm zoned(3) options(*nopass);
     end-pi;
     // QCMDEXC - Executes CMD
     dcl-pr QCMDEXC extpgm('QCMDEXC');
@@ -1059,7 +1069,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     monitor;
         // Controls number of parameters
         select;
-        when %parms = 6;
+        when %parms = 6 or %parms = 8;
             qcpyspfp = qcpyspf;
             qrpglespfp = qrpglespf;
             qsrvspfp = qsrvspf;
@@ -1177,7 +1187,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
 
         // Creates procedures:
         // Adds first lines to procedures source
-        error = BIRDIE_addFirstLinesProcedure(library:qrpglespfp:file:'SQLRPGLE':'Procedures for ' + %upper(file));
+        error = BIRDIE_addFirstLinesProcedure(library:qrpglespfp:file:'SQLRPGLE':'Procedures for ' + %upper(file):qcpyspfp);
         if error;
             return error;
         endif;
@@ -1264,6 +1274,11 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             length = %len(%trim(command));
             QCMDEXC(command:length);
 
+        endif;
+
+        if %parms = 8;
+            fileDS_parm = fileDS;
+            numberFields_parm = numfields;
         endif;
 
     on-error;
