@@ -9,7 +9,7 @@ dcl-proc birdie;
         library char(10);
         file char(10);
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     error = BIRDIE_createSrcSRVPGM(library:file:'Y':'QCPYLESRC':'QRPGLESRC':'QSRVSRC');
     if error;

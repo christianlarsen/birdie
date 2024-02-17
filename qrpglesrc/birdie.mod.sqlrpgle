@@ -7,14 +7,13 @@ ctl-opt nomain;
 // BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
 //
 dcl-proc BIRDIE_getFileInfo;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         library char(10) const;
         file char(10) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
     end-pi;
-    dcl-s error like(error_t);
-    dcl-s maxRows zoned(3) inz(100);
+    dcl-s error like(ERROR_t);
     dcl-s file_p like(file);
     dcl-s library_p like(library);
     dcl-s constraint varchar(50);
@@ -23,7 +22,6 @@ dcl-proc BIRDIE_getFileInfo;
     dcl-s z zoned(3);
 
     monitor;
-
         library_p = %upper(library);
         file_p = %upper(file);
 
@@ -45,7 +43,7 @@ dcl-proc BIRDIE_getFileInfo;
             open c1;
 
         exec sql
-            fetch c1 for :maxRows rows into :fileDS;
+            fetch c1 for 100 rows into :fileDS;
 
         if sqlcod <> 0 and sqlcod <> 326;
             error = *on;
@@ -54,7 +52,7 @@ dcl-proc BIRDIE_getFileInfo;
 
         exec sql
             get diagnostics 
-                :numfields = row_count;
+                :numfields = ROW_COUNT;
 
         exec sql
             close c1;
@@ -103,21 +101,20 @@ dcl-proc BIRDIE_getFileInfo;
 end-proc;
 
 // 
-// BIRDIE_createErrorTemplate : Creates template for the error_t type.
+// BIRDIE_createErrorTemplate : Creates template for the ERROR_t type.
 //
 dcl-proc BIRDIE_createErrorTemplate;
-    dcl-pi *n like(error_t);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+    dcl-pi *n like(ERROR_t);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     monitor;
         numlines = 0;
-        linesDS(1).line = CNST_DCL_S + CNST_SPC + 'error_t' + CNST_SPC + CNST_IND + ';';
+        linesDS(1).line = CNST_DCL_S + CNST_SPC + 'ERROR_t' + CNST_SPC + CNST_IND + ';';
         linesDS(2).line = *blanks;
         numlines = 2;
-
     on-error;
         error = *on;
         return error;
@@ -131,33 +128,33 @@ end-proc;
 // BIRDIE_createTemplate : Creates template for the structure of the file in fileDS.
 //
 dcl-proc BIRDIE_createTemplate;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         name varchar(50) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-c TAB '   ';
     dcl-s line zoned(5);
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     monitor;
         // Initialize number of lines written
         numlines = 0;
         
         numlines += 1;
-        linesDS(1).line = CNST_DCL_DS + CNST_SPC + %trim(%lower(name)) +'_t ' + CNST_QUALIFIED + CNST_SPC + CNST_TEMPLATE + ';';
+        linesDS(1).line = CNST_DCL_DS + CNST_SPC + %trim(%upper(name)) +'_t ' + CNST_QUALIFIED + CNST_SPC + CNST_TEMPLATE + ';';
         
         for line = 1 to numfields;
             
             // Name of the field
             numlines += 1;
             if fileDS(line).field <> *blanks;
-                linesDS(numlines).line = TAB + %trim(%lower(fileDS(line).field));
+                linesDS(numlines).line = CNST_TAB + %trim(%lower(fileDS(line).field));
             else;
-                linesDS(numlines).line = TAB + %trim(%lower(fileDS(line).field_short));
+                linesDS(numlines).line = CNST_TAB + %trim(%lower(fileDS(line).field_short));
             endif;
+
             // Type
             select;
             when fileDS(line).type = 'CHAR';
@@ -167,8 +164,8 @@ dcl-proc BIRDIE_createTemplate;
             when fileDS(line).type = 'NUMERIC';
                 linesDS(numlines).line += CNST_SPC + CNST_ZONED;
             // ??????
-
             endsl;
+            
             // Length
             linesDS(numlines).line += %trim(%editc(fileDS(line).length:'Z'));
             if fileDS(line).numeric_scale = 0;
@@ -180,8 +177,8 @@ dcl-proc BIRDIE_createTemplate;
             if fileDS(line).isprimary;
                 linesDS(numlines).line += CNST_SPC + CNST_SPC + '// Primary key';
             endif; 
-
         endfor;
+
         numlines += 1;
         linesDS(numlines).line = CNST_END_DS + ';';
         numlines += 1;
@@ -199,110 +196,107 @@ end-proc;
 //
 dcl-proc BIRDIE_addLine;
     dcl-pi *n;
-        line like(line_t) const;
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        line like(LINE_t) const;
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
     numlines += 1;
-
     linesDS(numlines).line = line;
-
 end-proc;
 
 // 
 // BIRDIE_createFunctionAdd : Creates procedure that adds record to the file
 //
 dcl-proc BIRDIE_createFunctionAdd;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         name varchar(50) const;
         type char(1) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-c TAB '   ';
     dcl-s a zoned(5);
-    dcl-s line like(line_t);
-    dcl-s error like(error_t);
+    dcl-s line like(LINE_t);
+    dcl-s error like(ERROR_t);
 
     monitor;
 
-    numlines = 0;
+        numlines = 0;
 
-    select;
-    // Prototype
-    when type = 'P';
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_LIKE_ERROR_T + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3
-        line = TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 4
-        BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
+        select;
+        // Prototype
+        when type = 'P';
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_LIKE_ERROR_T + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 3
+            line = CNST_TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%upper(name)) + '_t) ' + CNST_CONST + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 4
+            BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
 
-    // Procedure
-    when type = 'R';
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_EXPORT + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 4
-        line = TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 5
-        line = TAB + TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';        
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 6
-        line = TAB + CNST_END_PI + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 7
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 8
-        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 9
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 10
-        line = TAB + 'exec sql';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 11
-        line = TAB + TAB + 'insert into ' + name;
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 12
-        line = TAB + TAB + TAB + 'values ( :struct );';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 13
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 14
-        line = TAB + 'if sqlcod <> 0;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 15
-        line = TAB + TAB + 'error = *on;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 16
-        line = TAB + TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 17
-        line = TAB + 'endif;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 18
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 19
-        line = TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);        
-        // Line 20
-        BIRDIE_addLine(*blanks:linesDS:numlines);        
-        // Line 21
-        line = CNST_END_PROC + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-    endsl;
+        // Procedure
+        when type = 'R';
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_ADD + CNST_SPC + CNST_EXPORT + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 3
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 4
+            line = CNST_TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 5
+            line = CNST_TAB + CNST_TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t) ' + CNST_CONST + ';';        
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 6
+            line = CNST_TAB + CNST_END_PI + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 7
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 8
+            line = CNST_TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 9
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 10
+            line = CNST_TAB + 'exec sql';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 11
+            line = CNST_TAB + CNST_TAB + 'insert into ' + name;
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 12
+            line = CNST_TAB + CNST_TAB + CNST_TAB + 'values ( :struct );';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 13
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 14
+            line = CNST_TAB + 'if sqlcod <> 0;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 15
+            line = CNST_TAB + CNST_TAB + 'error = *on;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 16
+            line = CNST_TAB + CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 17
+            line = CNST_TAB + 'endif;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 18
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 19
+            line = CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);        
+            // Line 20
+            BIRDIE_addLine(*blanks:linesDS:numlines);        
+            // Line 21
+            line = CNST_END_PROC + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+        endsl;
     on-error;
         error = *on;
     endmon;
@@ -315,180 +309,180 @@ end-proc;
 // BIRDIE_createFunctionRemove : Creates procedure that removes a record from the file
 //
 dcl-proc BIRDIE_createFunctionRemove;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         name varchar(50) const;
         type char(1) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-c TAB '   ';
     dcl-s a zoned(5);
-    dcl-s line like(line_t);
-    dcl-s error like(error_t);
+    dcl-s line like(LINE_t);
+    dcl-s error like(ERROR_t);
     dcl-s numprimary zoned(5);
 
     monitor;
 
-    numlines = 0;
+        numlines = 0;
 
-    select;
-    // Prototype
-    when type = 'P';
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_LIKE_ERROR_T + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3(s) for different fields (primary keys)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            if fileDS(a).field <> *blanks;
-                line = TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC;
-            // Type
-            select;
-            when fileDS(a).type = 'CHAR';
-                line += CNST_CHAR;
-            when fileDS(a).type = 'VARCHAR';
-                line += CNST_VARCHAR;
-            when fileDS(a).type = 'NUMERIC';
-                line += CNST_ZONED;
-            // ??????
-            endsl;
-            // Length
-            line += %trim(%editc(fileDS(a).length:'Z'));
-            if fileDS(a).numeric_scale = 0;
-                line += ') const;';
-            else;
-                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
-            endif;
+        select;
+        // Prototype
+        when type = 'P';
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_LIKE_ERROR_T + ';';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 4
-        BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
-
-    // Procedure
-    when type = 'R';
-        // Let's count how many primary keys we have
-        numprimary = 0;
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
+            // Line 3(s) for different fields (primary keys)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
                 iter;
-            endif;
-            numprimary += 1;
-        endfor;
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_EXPORT + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 4
-        line = TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 5(s) for different fields (primary keys)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            if fileDS(a).field <> *blanks;
-                line = TAB + TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC;
-            // Type
-            select;
-            when fileDS(a).type = 'CHAR';
-                line += CNST_CHAR;
-            when fileDS(a).type = 'VARCHAR';
-                line += CNST_VARCHAR;
-            when fileDS(a).type = 'NUMERIC';
-                line += CNST_ZONED;
-            // ??????
-            endsl;
-            // Length
-            line += %trim(%editc(fileDS(a).length:'Z'));
-            if fileDS(a).numeric_scale = 0;
-                line += ') const;';
-            else;
-                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
-            endif;
+                endif;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC;
+                // Type
+                select;
+                when fileDS(a).type = 'CHAR';
+                    line += CNST_CHAR;
+                when fileDS(a).type = 'VARCHAR';
+                    line += CNST_VARCHAR;
+                when fileDS(a).type = 'NUMERIC';
+                    line += CNST_ZONED;
+                // ??????
+                endsl;
+                // Length
+                line += %trim(%editc(fileDS(a).length:'Z'));
+                if fileDS(a).numeric_scale = 0;
+                    line += ') const;';
+                else;
+                    line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 4
+            BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
+
+        // Procedure
+        when type = 'R';
+            // Let's count how many primary keys we have
+            numprimary = 0;
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                    iter;
+                endif;
+                numprimary += 1;
+            endfor;
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_REMOVE + CNST_SPC + CNST_EXPORT + ';';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 6
-        line = TAB + CNST_END_PI + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 7
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 8
-        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 9
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 10
-        line = TAB + 'exec sql';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 11
-        line = TAB + TAB + 'delete' + CNST_SPC + %trim(name) + CNST_SPC + 'where';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 12(s)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            numprimary -= 1;
-            if fileDS(a).field <> *blanks;
-                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC + '= :';
-            if fileDS(a).field <> *blanks;
-                line += %trim(%lower(fileDS(a).field));
-            else;
-                line += %trim(%lower(fileDS(a).field_short));
-            endif;
-            if numprimary > 0;
-                line += ' and';
-            else;
-                line += ';';
-            endif;
+            // Line 3
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 4
+            line = CNST_TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 14
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 15
-        line = TAB + 'if sqlcod <> 0;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 16
-        line = TAB + TAB + 'error = *on;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 17
-        line = TAB + TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 18
-        line = TAB + 'endif;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 19
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 20
-        line = TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);        
-        // Line 21
-        BIRDIE_addLine(*blanks:linesDS:numlines);        
-        // Line 22
-        line = CNST_END_PROC + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-    endsl;
+            // Line 5(s) for different fields (primary keys)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                iter;
+                endif;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC;
+                // Type
+                select;
+                when fileDS(a).type = 'CHAR';
+                    line += CNST_CHAR;
+                when fileDS(a).type = 'VARCHAR';
+                    line += CNST_VARCHAR;
+                when fileDS(a).type = 'NUMERIC';
+                    line += CNST_ZONED;
+                // ??????
+                endsl;
+
+                // Length
+                line += %trim(%editc(fileDS(a).length:'Z'));
+                if fileDS(a).numeric_scale = 0;
+                    line += ') const;';
+                else;
+                    line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 6
+            line = CNST_TAB + CNST_END_PI + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 7
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 8
+            line = CNST_TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 9
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 10
+            line = CNST_TAB + 'exec sql';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 11
+            line = CNST_TAB + CNST_TAB + 'delete' + CNST_SPC + %trim(name) + CNST_SPC + 'where';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 12(s)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                iter;
+                endif;
+                numprimary -= 1;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC + '= :';
+                if fileDS(a).field <> *blanks;
+                    line += %trim(%lower(fileDS(a).field));
+                else;
+                    line += %trim(%lower(fileDS(a).field_short));
+                endif;
+                if numprimary > 0;
+                    line += ' and';
+                else;
+                    line += ';';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 14
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 15
+            line = CNST_TAB + 'if sqlcod <> 0;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 16
+            line = CNST_TAB + CNST_TAB + 'error = *on;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 17
+            line = CNST_TAB + CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 18
+            line = CNST_TAB + 'endif;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 19
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 20
+            line = CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);        
+            // Line 21
+            BIRDIE_addLine(*blanks:linesDS:numlines);        
+            // Line 22
+            line = CNST_END_PROC + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+        endsl;
     on-error;
         error = *on;
     endmon;
@@ -501,186 +495,185 @@ end-proc;
 // BIRDIE_createFunctionRetrieve : Creates procedure that retrieves a record from the file
 //
 dcl-proc BIRDIE_createFunctionRetrieve;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         name varchar(50) const;
         type char(1) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-c TAB '   ';
     dcl-s a zoned(5);
-    dcl-s line like(line_t);
-    dcl-s error like(error_t);
+    dcl-s line like(LINE_t);
+    dcl-s error like(ERROR_t);
     dcl-s numprimary zoned(5);
 
     monitor;
 
-    numlines = 0;
+        numlines = 0;
 
-    select;
-    // Prototype
-    when type = 'P';
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_RETRIEVE + CNST_SPC + CNST_LIKE_ERROR_T + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3(s) for different fields (primary keys)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            if fileDS(a).field <> *blanks;
-                line = TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC;
-            // Type
-            select;
-            when fileDS(a).type = 'CHAR';
-                line += CNST_CHAR;
-            when fileDS(a).type = 'VARCHAR';
-                line += CNST_VARCHAR;
-            when fileDS(a).type = 'NUMERIC';
-                line += CNST_ZONED;
-            // ??????
-            endsl;
-            // Length
-            line += %trim(%editc(fileDS(a).length:'Z'));
-            if fileDS(a).numeric_scale = 0;
-                line += ') const;';
-            else;
-                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
-            endif;
+        select;
+        // Prototype
+        when type = 'P';
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PR + CNST_SPC + %trim(%upper(name)) + CNST_RETRIEVE + CNST_SPC + CNST_LIKE_ERROR_T + ';';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 4
-        line = TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 5
-        BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
-
-    // Procedure
-    when type = 'R';
-        // Let's count how many primary keys we have
-        numprimary = 0;
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
+            // Line 3(s) for different fields (primary keys)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
                 iter;
-            endif;
-            numprimary += 1;
-        endfor;
-        // Line 1
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 2
-        line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_RETRIEVE + CNST_SPC + CNST_EXPORT + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 3
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 4
-        line = TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 5(s) for different fields (primary keys)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            if fileDS(a).field <> *blanks;
-                line = TAB + TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC;
-            // Type
-            select;
-            when fileDS(a).type = 'CHAR';
-                line += CNST_CHAR;
-            when fileDS(a).type = 'VARCHAR';
-                line += CNST_VARCHAR;
-            when fileDS(a).type = 'NUMERIC';
-                line += CNST_ZONED;
-            // ??????
-            endsl;
-            // Length
-            line += %trim(%editc(fileDS(a).length:'Z'));
-            if fileDS(a).numeric_scale = 0;
-                line += ') const;';
-            else;
-                line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
-            endif;
+                endif;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC;
+                // Type
+                select;
+                when fileDS(a).type = 'CHAR';
+                    line += CNST_CHAR;
+                when fileDS(a).type = 'VARCHAR';
+                    line += CNST_VARCHAR;
+                when fileDS(a).type = 'NUMERIC';
+                    line += CNST_ZONED;
+                // ??????
+                endsl;
+                // Length
+                line += %trim(%editc(fileDS(a).length:'Z'));
+                if fileDS(a).numeric_scale = 0;
+                    line += ') const;';
+                else;
+                    line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 4
+            line = CNST_TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t);';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 6
-        line = TAB + TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 7
-        line = TAB + CNST_END_PI + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 8
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 9
-        line = TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 10
-        BIRDIE_addLine(*blanks:linesDS:numlines);
-        // Line 11
-        line = TAB + 'exec sql';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 12
-        line = TAB + TAB + 'select * into :struct from ' + %trim(name) + ' where';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 13(s)
-        for a = 1 to numfields;
-            if not fileDS(a).isprimary;
-               iter;
-            endif;
-            numprimary -= 1;
-            if fileDS(a).field <> *blanks;
-                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field));
-            else;
-                line = TAB + TAB + TAB + %trim(%lower(fileDS(a).field_short));
-            endif;
-            line += CNST_SPC + '= :';
-            if fileDS(a).field <> *blanks;
-                line += %trim(%lower(fileDS(a).field));
-            else;
-                line += %trim(%lower(fileDS(a).field_short));
-            endif;
-            if numprimary > 0;
-                line += ' and';
-            else;
-                line += ';';
-            endif;
+            // Line 5
+            BIRDIE_addLine(CNST_END_PR + ';':linesDS:numlines);
+
+        // Procedure
+        when type = 'R';
+            // Let's count how many primary keys we have
+            numprimary = 0;
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                    iter;
+                endif;
+                numprimary += 1;
+            endfor;
+            // Line 1
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 2
+            line = CNST_DCL_PROC + CNST_SPC + %trim(%upper(name)) + CNST_RETRIEVE + CNST_SPC + CNST_EXPORT + ';';
             BIRDIE_addLine(line:linesDS:numlines);
-        endfor;
-        // Line 14
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 15
-        line = TAB + 'if sqlcod <> 0;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 16
-        line = TAB + TAB + 'error = *on;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 17
-        line = TAB + TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 18
-        line = TAB + 'endif;';
-        BIRDIE_addLine(line:linesDS:numlines);
-        // Line 19
-        BIRDIE_addLine(*blanks:linesDS:numlines);      
-        // Line 20
-        line = TAB + 'return error;';
-        BIRDIE_addLine(line:linesDS:numlines);        
-        // Line 21
-        BIRDIE_addLine(*blanks:linesDS:numlines);        
-        // Line 22
-        line = CNST_END_PROC + ';';
-        BIRDIE_addLine(line:linesDS:numlines);
-    endsl;
+            // Line 3
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 4
+            line = CNST_TAB + CNST_DCL_PI + ' *n ' + CNST_LIKE + 'error_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 5(s) for different fields (primary keys)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                iter;
+                endif;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC;
+                // Type
+                select;
+                when fileDS(a).type = 'CHAR';
+                    line += CNST_CHAR;
+                when fileDS(a).type = 'VARCHAR';
+                    line += CNST_VARCHAR;
+                when fileDS(a).type = 'NUMERIC';
+                    line += CNST_ZONED;
+                // ??????
+                endsl;
+                // Length
+                line += %trim(%editc(fileDS(a).length:'Z'));
+                if fileDS(a).numeric_scale = 0;
+                    line += ') const;';
+                else;
+                    line += ':' + %trim(%editc(fileDS(a).numeric_scale:'Z')) + ') const;';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 6
+            line = CNST_TAB + CNST_TAB + 'struct' + CNST_SPC + CNST_LIKEDS + %trim(%lower(name)) + '_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 7
+            line = CNST_TAB + CNST_END_PI + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 8
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 9
+            line = CNST_TAB + CNST_DCL_S + ' error ' + CNST_LIKE + 'error_t);';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 10
+            BIRDIE_addLine(*blanks:linesDS:numlines);
+            // Line 11
+            line = CNST_TAB + 'exec sql';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 12
+            line = CNST_TAB + CNST_TAB + 'select * into :struct from ' + %trim(name) + ' where';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 13(s)
+            for a = 1 to numfields;
+                if not fileDS(a).isprimary;
+                iter;
+                endif;
+                numprimary -= 1;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif;
+                line += CNST_SPC + '= :';
+                if fileDS(a).field <> *blanks;
+                    line += %trim(%lower(fileDS(a).field));
+                else;
+                    line += %trim(%lower(fileDS(a).field_short));
+                endif;
+                if numprimary > 0;
+                    line += ' and';
+                else;
+                    line += ';';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            // Line 14
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 15
+            line = CNST_TAB + 'if sqlcod <> 0;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 16
+            line = CNST_TAB + CNST_TAB + 'error = *on;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 17
+            line = CNST_TAB + CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 18
+            line = CNST_TAB + 'endif;';
+            BIRDIE_addLine(line:linesDS:numlines);
+            // Line 19
+            BIRDIE_addLine(*blanks:linesDS:numlines);      
+            // Line 20
+            line = CNST_TAB + 'return error;';
+            BIRDIE_addLine(line:linesDS:numlines);        
+            // Line 21
+            BIRDIE_addLine(*blanks:linesDS:numlines);        
+            // Line 22
+            line = CNST_END_PROC + ';';
+            BIRDIE_addLine(line:linesDS:numlines);
+        endsl;
     on-error;
         error = *on;
     endmon;
@@ -693,16 +686,16 @@ end-proc;
 // BIRDIE_createFunction : Creates function/procedure
 //
 dcl-proc BIRDIE_createFunction;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         code zoned(2) const;
         type char(1) const;
         name varchar(50) const;
-        fileDS likeds(file_t) dim(100) options(*varsize);
+        fileDS likeds(FILE_t) dim(100) options(*varsize);
         numfields zoned(3);
-        linesDS likeds(lines_t) dim(1000) options(*varsize);
+        linesDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     select;
     // 1=Add record to file
@@ -724,13 +717,13 @@ end-proc;
 // BIRDIE_createSRCPFmember : Creates member for source physical file (if doesnt exists)
 //
 dcl-proc BIRDIE_createSRCPFmember;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         file char(21) const;
         member char(10) const;
         text char(50) const;
         type char(10) const;
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
     dcl-s cmd varchar(100);
 
     monitor;
@@ -754,12 +747,12 @@ end-proc;
 // (first it removes it if exists)
 //
 dcl-proc BIRDIE_createALIAStomember;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         file char(21) const;
         member char(10) const;
     end-pi;
     dcl-s stm1 varchar(100);
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     monitor;
 
@@ -787,9 +780,9 @@ end-proc;
 // BIRDIE_removesALIAStomember : Removes alias to member for source physical file 
 //
 dcl-proc BIRDIE_removesALIAStomember;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     monitor;
         exec sql
@@ -806,15 +799,15 @@ end-proc;
 // BIRDIE_insertIntoTempFile : Insert lines into temp file
 //
 dcl-proc BIRDIE_insertIntoTempFile;
-    dcl-pi *n like(error_t);
-        lineDS likeds(lines_t) dim(1000) options(*varsize);
+    dcl-pi *n like(ERROR_t);
+        lineDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
 
     dcl-s statement varchar(100);
     dcl-s z int(10);
-    dcl-s error like(error_t);
-    dcl-s linetoadd like(line_t);
+    dcl-s error like(ERROR_t);
+    dcl-s linetoadd like(LINE_t);
 
     monitor;
         statement = 'INSERT INTO QTEMP.SRCBIRDIE VALUES ( ?, 0, ? )';
@@ -842,16 +835,15 @@ end-proc;
 // BIRDIE_addLinestoSource : Add lines to indicated source
 //
 dcl-proc BIRDIE_addLinestoSource;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         library char(10) const;
         srcpf char(10) const;
         member char(10) const;
         type char(10) const;
         text char(50) const options(*omit);
-        lineDS likeds(lines_t) dim(1000) options(*varsize);
+        lineDS likeds(LINES_t) dim(1000) options(*varsize);
         numlines zoned(5);
     end-pi;
-
     dcl-s file char(21);
     dcl-s filedot char(21);
     dcl-s num1 int(10);
@@ -859,7 +851,7 @@ dcl-proc BIRDIE_addLinestoSource;
     dcl-s stm2 varchar(100);
     dcl-s line1 varchar(200);
     dcl-s text_p char(50);
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
 
     // Trying to create the source member
     file = %trim(library) + '/' + %trim(srcpf);
@@ -899,21 +891,21 @@ end-proc;
 // BIRDIE_addFirstLinesPrototype : Add first lines to prototype source
 //
 dcl-proc BIRDIE_addFirstLinesPrototype;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         library char(10) const;
         srcpf char(10) const;
         member char(10) const;
         type char(10) const;
         text char(50) const;
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
     dcl-s file char(21);
     dcl-s filedot char(21);
     dcl-s num2 int(10);
     dcl-s cmd varchar(100);
     dcl-s stm3 varchar(100);
-    dcl-s line2 like(line_t);
-    dcl-ds linesDS likeds(lines_t) dim(*auto:100);
+    dcl-s line2 like(LINES_t);
+    dcl-ds linesDS likeds(LINES_t) dim(*auto:100);
     dcl-s numlines zoned(5);
 
     monitor;
@@ -959,7 +951,7 @@ end-proc;
 // BIRDIE_addFirstLinesProcedure : Add first lines to procedure source
 //
 dcl-proc BIRDIE_addFirstLinesProcedure;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         library char(10) const;
         srcpf char(10) const;
         member char(10) const;
@@ -967,14 +959,14 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
         text char(50) const;
         qcpyspf char(10) const options(*nopass);
     end-pi;
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
     dcl-s file char(21);
     dcl-s filedot char(21);
     dcl-s num3 int(10);
     dcl-s cmd varchar(100);
-    dcl-s line3 like(line_t);
+    dcl-s line3 like(LINE_t);
     dcl-s qcpyspfp like(qcpyspf);
-    dcl-ds linesDS likeds(lines_t) dim(*auto:100);
+    dcl-ds linesDS likeds(LINES_t) dim(*auto:100);
     dcl-s numlines zoned(5);
 
     monitor;
@@ -1030,7 +1022,7 @@ end-proc;
 // BIRDIE_createSrcSRVPGM : Creates sources and object of a SRVPGM giving a file.
 //
 dcl-proc BIRDIE_createSrcSRVPGM export;
-    dcl-pi *n like(error_t);
+    dcl-pi *n like(ERROR_t);
         library char(10) const;
         file char(10) const;
         createSRVPGM char(1) const;
@@ -1055,16 +1047,16 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-s linesfunctions zoned(5);
     dcl-s name char(10);
     dcl-s fileh char(10);
-    dcl-s error like(error_t);
+    dcl-s error like(ERROR_t);
     dcl-s z zoned(5);
     dcl-s qcpyspfp char(10);
     dcl-s qrpglespfp char(10);
     dcl-s qsrvspfp char(10);
-    dcl-ds fileDS likeds(file_t) dim(*auto:100);
-    dcl-ds templateDS likeds(lines_t) dim(*auto:100);
-    dcl-ds protoDS likeds(lines_t) dim(*auto:100);
-    dcl-ds procedureDS likeds(lines_t) dim(*auto:100);
-    dcl-ds functionDS likeds(lines_t) dim(*auto:100);
+    dcl-ds fileDS likeds(FILE_t) dim(*auto:100);
+    dcl-ds templateDS likeds(LINES_t) dim(*auto:100);
+    dcl-ds protoDS likeds(LINES_t) dim(*auto:100);
+    dcl-ds procedureDS likeds(LINES_t) dim(*auto:100);
+    dcl-ds functionDS likeds(LINES_t) dim(*auto:100);
 
     monitor;
         // Controls number of parameters

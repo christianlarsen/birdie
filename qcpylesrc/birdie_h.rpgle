@@ -1,7 +1,6 @@
 **free
-
 // Templates
-dcl-ds file_t qualified template;
+dcl-ds FILE_t qualified template;
     field_short varchar(10);
     field varchar(128);
     type varchar(8);    
@@ -12,16 +11,17 @@ dcl-ds file_t qualified template;
     isprimary ind;
 end-ds;
 
-dcl-s line_t varchar(200) template;
+dcl-s LINE_t varchar(200) template;
 
-dcl-ds lines_t qualified template;
-    line like(line_t);
+dcl-ds LINES_t qualified template;
+    line like(LINE_t);
 end-ds;
 
-dcl-s error_t ind template;
+dcl-s ERROR_t ind template;
 
 // Constants
 dcl-c CNST_SPC ' ';
+dcl-c CNST_TAB '   ';
 dcl-c CNST_DCL_DS 'dcl-ds';
 dcl-c CNST_DCL_S 'dcl-s';
 dcl-c CNST_END_DS 'end-ds';
