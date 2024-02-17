@@ -8,6 +8,7 @@ dcl-ds FILE_t qualified template;
     numeric_scale int(10);
     column_text varchar(50);
     column_heading varchar(60);
+    isidentity char(3); 
     isprimary ind;
 end-ds;
 

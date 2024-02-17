@@ -30,6 +30,7 @@ NOTES:
     ** You should use it from the same library where the TABLE is.
     ** The name of the table must be less of equal to 8 characters length.
     ** IMPORTANT: 
-        By the moment, it only can create a SRVPGM for tables with CHAR, VARCHAR and ZONED.
-        By the moment, no support on hidden fields.
+        It only can create a SRVPGM for tables with CHAR, VARCHAR and ZONED.
+        No support on hidden fields.
+        If there any "IDENTIDY" fields, there must be together at the first columns.
 

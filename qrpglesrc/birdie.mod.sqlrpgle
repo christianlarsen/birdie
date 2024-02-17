@@ -20,6 +20,8 @@ dcl-proc BIRDIE_getFileInfo;
     dcl-s constraint_type varchar(50);
     dcl-s field char(128);
     dcl-s z zoned(3);
+    dcl-s firstid zoned(3);
+    dcl-s lastid zoned(3);
 
     monitor;
         library_p = %upper(library);
@@ -35,7 +37,8 @@ dcl-proc BIRDIE_getFileInfo;
                         data_type, length, 
                         coalesce(numeric_scale, 0),
                         coalesce(column_text,' '),
-                        coalesce(column_heading, ' ')
+                        coalesce(column_heading, ' '),
+                        coalesce(is_identity,' ')
                 from qsys2.syscolumns
                 where system_table_name = :file_p and
                       system_table_schema = :library_p;
@@ -61,10 +64,43 @@ dcl-proc BIRDIE_getFileInfo;
         return error;
     endmon;
 
+    // If table has no fields, error.
     if numfields <= 0;
         error = *on;
+        return error;
     endif;
 
+    // Controls first and last field with "is identity"
+    // By the moment, only first X fields, all together.
+    firstid = 0;
+    lastid = 0;
+    for z = 1 to numfields;
+        if fileDS(z).isidentity = 'YES';
+            if firstid = 0;
+                firstid = z;
+            endif;
+            if lastid = 0;
+                lastid = z;
+            else;
+                if lastid = z - 1;
+                    lastid = z;
+                else;
+                    error = *on;
+                    return error;
+                endif;
+            endif;
+        endif;
+        if firstid > 1;
+           error = *on;
+           return error;
+        endif;
+    endfor;
+    if lastid = numfields;
+        error = *on;
+        return error;
+    endif;
+
+    // Looks for the primary keys
     for z = 1 to numfields;
         field = fileDS(z).field;
         constraint = *blanks;
@@ -146,6 +182,11 @@ dcl-proc BIRDIE_createTemplate;
         linesDS(1).line = CNST_DCL_DS + CNST_SPC + %trim(%upper(name)) +'_t ' + CNST_QUALIFIED + CNST_SPC + CNST_TEMPLATE + ';';
         
         for line = 1 to numfields;
+
+            // If the field IS_IDENTITY, cannot be included in the structure
+            if fileDS(line).isidentity = 'YES';
+                iter;
+            endif;
             
             // Name of the field
             numlines += 1;
@@ -217,6 +258,7 @@ dcl-proc BIRDIE_createFunctionAdd;
         numlines zoned(5);
     end-pi;
     dcl-s a zoned(5);
+    dcl-s z zoned(5);
     dcl-s line like(LINE_t);
     dcl-s error like(ERROR_t);
 
@@ -270,7 +312,15 @@ dcl-proc BIRDIE_createFunctionAdd;
             line = CNST_TAB + CNST_TAB + 'insert into ' + name;
             BIRDIE_addLine(line:linesDS:numlines);
             // Line 12
-            line = CNST_TAB + CNST_TAB + CNST_TAB + 'values ( :struct );';
+            line = CNST_TAB + CNST_TAB + CNST_TAB + 'values ( '; 
+            // If there are any "identify" fields, I must leave them out of the 
+            // structure
+            for z = 1 to numfields;
+                if fileDS(z).isidentity = 'YES';
+                    line += 'default, ';
+                endif;
+            endfor;
+            line += ':struct );';
             BIRDIE_addLine(line:linesDS:numlines);
             // Line 13
             BIRDIE_addLine(*blanks:linesDS:numlines);      
@@ -523,7 +573,7 @@ dcl-proc BIRDIE_createFunctionRetrieve;
             // Line 3(s) for different fields (primary keys)
             for a = 1 to numfields;
                 if not fileDS(a).isprimary;
-                iter;
+                    iter;
                 endif;
                 if fileDS(a).field <> *blanks;
                     line = CNST_TAB + %trim(%lower(fileDS(a).field));
@@ -622,8 +672,26 @@ dcl-proc BIRDIE_createFunctionRetrieve;
             // Line 11
             line = CNST_TAB + 'exec sql';
             BIRDIE_addLine(line:linesDS:numlines);
-            // Line 12
-            line = CNST_TAB + CNST_TAB + 'select * into :struct from ' + %trim(name) + ' where';
+            // Line 12(s)
+            line = CNST_TAB + CNST_TAB + 'select';
+            BIRDIE_addLine(line:linesDS:numlines);
+            for a = 1 to numfields;
+                if fileDS(a).isidentity = 'YES';
+                    iter;
+                endif;
+                if fileDS(a).field <> *blanks;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field));
+                else;
+                    line = CNST_TAB + CNST_TAB + CNST_TAB + %trim(%lower(fileDS(a).field_short));
+                endif; 
+                if a < numfields;
+                    line = %trim(line) + ',';
+                endif;
+                BIRDIE_addLine(line:linesDS:numlines);
+            endfor;
+            line = CNST_TAB + CNST_TAB + CNST_TAB + 'into :struct';
+            BIRDIE_addLine(line:linesDS:numlines);
+            line = CNST_TAB + CNST_TAB + CNST_TAB + 'from ' + %trim(name) + ' where';
             BIRDIE_addLine(line:linesDS:numlines);
             // Line 13(s)
             for a = 1 to numfields;
