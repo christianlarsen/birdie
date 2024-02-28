@@ -18,7 +18,6 @@ dcl-proc birdie;
     else;
         snd-msg 'SRVPGM created.' %target(*self:2);
     endif;
-    // Test
 
 end-proc;
 
