@@ -12,6 +12,7 @@ dcl-proc birdie;
     dcl-s error like(ERROR_t);
 
     error = BIRDIE_createSrcSRVPGM(library:file:'Y':'QCPYLESRC':'QRPGLESRC':'QSRVSRC');
+    // If some error occurs, send message to job log.
     if error;
         snd-msg 'Error creating SRVPGM.' %target(*self:2);
     else;
