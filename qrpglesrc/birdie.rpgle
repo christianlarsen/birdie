@@ -7,7 +7,7 @@ bnddir('CLV1/BIRDIE');
 dcl-proc birdie;
     dcl-pi birdie;
         library char(10);
-        file char(10);
+        file char(10); 
     end-pi;
     dcl-s error like(ERROR_t);
 
