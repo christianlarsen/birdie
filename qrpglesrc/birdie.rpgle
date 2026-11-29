@@ -1,8 +1,7 @@
 **free
-ctl-opt main(birdie) dftactgrp(*no) actgrp(*new)
-bnddir('CLV1/BIRDIE');
+ctl-opt main(birdie);
 
-/include "/home/CLV/birdie/qcpylesrc/birdie_h.rpgle"
+/include "qcpylesrc/birdie_h.rpgle"
 
 dcl-proc birdie;
     dcl-pi birdie;

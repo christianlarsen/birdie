@@ -1,7 +1,7 @@
 **free
 ctl-opt nomain;
 
-/include "/home/CLV/birdie/qcpylesrc/birdie_h.rpgle"
+/include "qcpylesrc/birdie_h.rpgle"
 
 // 
 // BIRDIE_getFileInfo : Retrieves information from library/file indicated into fileDS structure.
