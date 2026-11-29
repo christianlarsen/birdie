@@ -20,6 +20,8 @@ end-ds;
 
 dcl-s ERROR_t ind template;
 
+dcl-s MESSAGE_t varchar(256) template;
+
 // Constants
 dcl-c CNST_SPC ' ';
 dcl-c CNST_TAB '   ';
@@ -55,6 +57,8 @@ dcl-pr BIRDIE_createSrcSRVPGM like(error_t);
     library char(10) const;
     file char(10) const;
     createSRVPGM char(1) const;
+    replace char(4) const;
+    msg like(MESSAGE_t);
     qcpyspf char(10) const options(*nopass);
     qrpglespf char(10) const options(*nopass);
     qsrvspf char(10) const options(*nopass);

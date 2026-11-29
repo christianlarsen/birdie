@@ -1087,6 +1087,150 @@ dcl-proc BIRDIE_addFirstLinesProcedure;
 end-proc;
 
 // 
+// BIRDIE_checkMember : Checks that the source file exists, and if the member exists in it.
+//
+dcl-proc BIRDIE_checkMember;
+    dcl-pi *n like(ERROR_t);
+        library char(10) const;
+        srcpf char(10) const;
+        member char(10) const;
+        exists ind;
+        msg like(MESSAGE_t);
+    end-pi;
+    dcl-s chklib char(10);
+    dcl-s chkfile char(10);
+    dcl-s chkmbr char(10);
+    dcl-s chkcount int(10);
+    dcl-s error like(ERROR_t);
+
+    chklib = %upper(library);
+    chkfile = %upper(srcpf);
+    chkmbr = %upper(member);
+    exists = *off;
+
+    exec sql
+        select count(*) into :chkcount
+        from qsys2.systables
+        where system_table_schema = :chklib and
+              system_table_name = :chkfile and
+              file_type = 'S';
+    if sqlcod <> 0;
+        msg = 'Error checking source file ' + %trim(chklib) + '/' + %trim(chkfile) +
+            '. SQLCODE ' + %char(sqlcod) + '.';
+        error = *on;
+        return error;
+    endif;
+    if chkcount = 0;
+        msg = 'Source file ' + %trim(chklib) + '/' + %trim(chkfile) + ' not found.';
+        error = *on;
+        return error;
+    endif;
+
+    exec sql
+        select count(*) into :chkcount
+        from qsys2.syspartitionstat
+        where system_table_schema = :chklib and
+              system_table_name = :chkfile and
+              system_table_member = :chkmbr;
+    if sqlcod <> 0;
+        msg = 'Error checking member ' + %trim(chkfile) + '(' + %trim(chkmbr) +
+            '). SQLCODE ' + %char(sqlcod) + '.';
+        error = *on;
+        return error;
+    endif;
+    exists = (chkcount > 0);
+
+    return error;
+
+end-proc;
+
+// 
+// BIRDIE_clearMember : Clears the source member, to generate it again.
+//
+dcl-proc BIRDIE_clearMember;
+    dcl-pi *n like(ERROR_t);
+        library char(10) const;
+        srcpf char(10) const;
+        member char(10) const;
+        msg like(MESSAGE_t);
+    end-pi;
+    dcl-s clrcmd varchar(100);
+    dcl-s error like(ERROR_t);
+
+    clrcmd = 'CLRPFM FILE(' + %trim(library) + '/' + %trim(srcpf) +
+        ') MBR(' + %trim(member) + ')';
+    exec sql
+        call qsys2.qcmdexc(:clrcmd);
+    if sqlcod < 0;
+        msg = 'Error clearing member ' + %trim(srcpf) + '(' + %trim(member) +
+            '). Is it in use? See the joblog.';
+        error = *on;
+    endif;
+
+    return error;
+
+end-proc;
+
+// 
+// BIRDIE_prepareMembers : Checks the three source members before writing anything.
+// If any of them exists, they are cleared only when replace is *YES.
+//
+dcl-proc BIRDIE_prepareMembers;
+    dcl-pi *n like(ERROR_t);
+        library char(10) const;
+        file char(10) const;
+        fileh char(10) const;
+        qcpyspf char(10) const;
+        qrpglespf char(10) const;
+        qsrvspf char(10) const;
+        replace char(4) const;
+        msg like(MESSAGE_t);
+    end-pi;
+    dcl-s srcpfs char(10) dim(3);
+    dcl-s members char(10) dim(3);
+    dcl-s found ind dim(3);
+    dcl-s list varchar(100);
+    dcl-s z int(10);
+    dcl-s error like(ERROR_t);
+
+    srcpfs(1) = qcpyspf;
+    members(1) = fileh;
+    srcpfs(2) = qrpglespf;
+    members(2) = file;
+    srcpfs(3) = qsrvspf;
+    members(3) = file;
+
+    // Checks everything before changing anything
+    for z = 1 to 3;
+        error = BIRDIE_checkMember(library:srcpfs(z):members(z):found(z):msg);
+        if error;
+            return error;
+        endif;
+        if found(z);
+            list += ' ' + %trim(srcpfs(z)) + '(' + %trim(members(z)) + ')';
+        endif;
+    endfor;
+
+    if list <> '' and replace <> '*YES';
+        msg = 'Already exists:' + list + '. Use replace *YES to overwrite.';
+        error = *on;
+        return error;
+    endif;
+
+    for z = 1 to 3;
+        if found(z);
+            error = BIRDIE_clearMember(library:srcpfs(z):members(z):msg);
+            if error;
+                return error;
+            endif;
+        endif;
+    endfor;
+
+    return error;
+
+end-proc;
+
+// 
 // BIRDIE_createSrcSRVPGM : Creates sources and object of a SRVPGM giving a file.
 //
 dcl-proc BIRDIE_createSrcSRVPGM export;
@@ -1094,6 +1238,8 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         library char(10) const;
         file char(10) const;
         createSRVPGM char(1) const;
+        replace char(4) const;
+        msg like(MESSAGE_t);
         qcpyspf char(10) const options(*nopass);
         qrpglespf char(10) const options(*nopass);
         qsrvspf char(10) const options(*nopass);
@@ -1126,25 +1272,35 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
     dcl-ds procedureDS likeds(LINES_t) dim(*auto:100);
     dcl-ds functionDS likeds(LINES_t) dim(*auto:100);
 
+    msg = 'Unexpected error. See the joblog.';
+
     monitor;
         // Controls number of parameters
         select;
-        when %parms = 6 or %parms = 8;
+        when %parms = 8 or %parms = 10;
             qcpyspfp = qcpyspf;
             qrpglespfp = qrpglespf;
             qsrvspfp = qsrvspf;
-        when %parms = 3;
+        when %parms = 5;
             qcpyspfp = 'QCPYLESRC';
             qrpglespfp = 'QRPGLESRC';
             qsrvspfp = 'QSRVSRC';
         other;
+            msg = 'Wrong number of parameters.';
             error = *on;
             return error;
         endsl;
 
+        if replace <> '*YES' and replace <> '*NO';
+            msg = 'Replace must be *YES or *NO.';
+            error = *on;
+            return error;
+        endif;
+
         // Name of table must be 8 characters length or less
         name = %lower(file);
         if %len(%trim(file)) > 8;
+            msg = 'The table name is longer than 8 characters.';
             error = *on;
             return error;
         endif;
@@ -1155,6 +1311,8 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         numfields = 0;
         error = BIRDIE_getFileInfo(library:file:fileDS:numfields);
         if error;
+            msg = 'Error reading the definition of table ' + %trim(library) + '/' +
+                %trim(file) + '.';
             return error;
         endif;
         %elem(fileDS:*keep) = numfields;
@@ -1168,8 +1326,17 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
             endif;
         endfor;
         if error;
+            msg = 'Table ' + %trim(library) + '/' + %trim(file) + ' has no primary key.';
             return error;
         endif;
+
+        // Checks source files and members before writing anything
+        error = BIRDIE_prepareMembers(library:file:fileh:qcpyspfp:qrpglespfp:qsrvspfp:replace:msg);
+        if error;
+            return error;
+        endif;
+
+        msg = 'Error generating the sources. See the joblog.';
 
         // Creates prototypes
         // Adds first lines to prototype source
@@ -1308,6 +1475,7 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
         
         // If indicated, the program creates automatically the SRVPGM
         if createSRVPGM = 'Y';
+            msg = 'Sources written, but the compilation failed. See the joblog.';
         
             // Executes 
             // CRTSQLRPGI ...
@@ -1336,10 +1504,12 @@ dcl-proc BIRDIE_createSrcSRVPGM export;
 
         endif;
 
-        if %parms = 8;
+        if %parms = 10;
             fileDS_parm = fileDS;
             numberFields_parm = numfields;
         endif;
+
+        msg = '';
 
     on-error;
         error = *on;
