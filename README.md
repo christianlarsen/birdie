@@ -27,8 +27,8 @@ makefile                          Builds everything with GNU make
 
 ## Building
 
-Requirements: IBM i 7.4 or later with current RPG PTFs (Birdie uses `%UPPER`,
-`%LOWER` and `SND-MSG`), the ILE RPG compiler with the SQL precompiler, plus
+Requirements: IBM i with an ILE RPG compiler that supports `%UPPER`, `%LOWER`
+and `SND-MSG` (tested on IBM i 7.5), the SQL precompiler, plus
 `git` and GNU `make` from the IBM i open source packages
 (`yum install git make-gnu`).
 
@@ -96,17 +96,22 @@ BIRDIE TABLE(MYLIB/CUSTOMER)
 Part of the copybook:
 
 ```rpgle
-dcl-ds customer_t qualified template;
+// Result of the procedures: OK, NOTFOUND, or the SQLCODE (negative) if error
+dcl-s CUSTOMER_status_t int(10) template;
+dcl-c CUSTOMER_OK 0;
+dcl-c CUSTOMER_NOTFOUND 100;
+
+dcl-ds CUSTOMER_t qualified template;
    name    varchar(50);
    country char(2);
    balance packed(11:2);
    created date;
 end-ds;
 
-// Retrieves a record by its primary key
-dcl-pr CUSTOMER_Retrieve like(error_t);
+// Retrieves a record by its key
+dcl-pr CUSTOMER_Retrieve like(CUSTOMER_status_t);
    id int(10) const;
-   record likeds(customer_t);
+   record likeds(CUSTOMER_t);
 end-pr;
 ```
 
@@ -114,12 +119,12 @@ And the procedure:
 
 ```rpgle
 // ---------------------------------------------------------------
-// CUSTOMER_Retrieve : Retrieves a record by its primary key
+// CUSTOMER_Retrieve : Retrieves a record by its key
 // ---------------------------------------------------------------
 dcl-proc CUSTOMER_Retrieve export;
-   dcl-pi *n like(error_t);
+   dcl-pi *n like(CUSTOMER_status_t);
       id int(10) const;
-      record likeds(customer_t);
+      record likeds(CUSTOMER_t);
    end-pi;
 
    exec sql
@@ -131,7 +136,11 @@ dcl-proc CUSTOMER_Retrieve export;
         from customer
        where id = :id;
 
-   return (sqlcode <> 0);
+   if sqlcode < 0 or sqlcode = CUSTOMER_NOTFOUND;
+      return sqlcode;
+   endif;
+
+   return CUSTOMER_OK;
 
 end-proc;
 ```
@@ -141,15 +150,23 @@ To use it from your own program, bind it to the service program and:
 ```rpgle
 /copy qcpylesrc,customer_h
 
-dcl-ds customer likeds(customer_t);
+dcl-ds customer likeds(CUSTOMER_t);
+dcl-s status like(CUSTOMER_status_t);
 
-if CUSTOMER_Retrieve(1 : customer);
-   // Not found, or SQL error
-endif;
+status = CUSTOMER_Retrieve(1 : customer);
+
+select;
+when status = CUSTOMER_NOTFOUND;
+   // It doesn't exist
+when status < 0;
+   // SQL error: status is the SQLCODE
+endsl;
 ```
 
-All the procedures return `*on` if there was an error, including when the
-record is not found.
+All the procedures return a status: `CUSTOMER_OK`, `CUSTOMER_NOTFOUND`, or the
+SQLCODE (always negative) if there was an SQL error. Everything the copybook
+defines starts with the name of the table, so you can include the copybooks of
+several tables in the same program.
 
 ## Overwriting
 
@@ -163,14 +180,18 @@ mark. The checks are done before any member is written.
 ## When the table changes
 
 The signature of the service program includes a hash of the columns of the
-table: names, types, order, identity and primary key. If you change the table
+table: names, types, order, identity and key. If you change the table
 and generate again, the signature changes too, and the programs bound to the
 previous one get a signature violation (`MCH4431`) instead of working with a
 wrong record. Recompile them with the new copybook.
 
 ## Limitations
 
-- The table must have a primary key, and 500 columns at most.
+- The table must have 500 columns at most, and a primary key. A physical file
+  created with DDS can have a unique key instead (`UNIQUE`).
+- Logical files are not supported, and only the first member of a physical
+  file is used.
+- Binary fields with decimals (DDS type `B`) are not supported.
 - Supported types: `CHAR`, `VARCHAR`, `NUMERIC`, `DECIMAL`, `SMALLINT`,
   `INTEGER`, `BIGINT`, `DATE`, `TIME` and `TIMESTAMP`.
 - Columns that allow `NULL` are not supported. Birdie stops and tells you
