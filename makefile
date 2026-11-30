@@ -11,12 +11,13 @@ ifeq ($(strip $(BIN_LIB)),)
 $(error BIN_LIB is required. Example: gmake BIN_LIB=MYLIB)
 endif
 
-.PHONY: all ccsid modules program
+.PHONY: all ccsid modules program command
 
-all: program
+all: command
 
 # Source files must have a CCSID that the compilers can read
 ccsid:
+	system -s "CHGATR OBJ('qcmdsrc/birdie.cmd') ATR(*CCSID) VALUE(1252)"
 	system -s "CHGATR OBJ('qcpylesrc/birdie_h.rpgle') ATR(*CCSID) VALUE(1252)"
 	system -s "CHGATR OBJ('qrpglesrc/birdie.rpgle') ATR(*CCSID) VALUE(1252)"
 	system -s "CHGATR OBJ('qrpglesrc/birdie.mod.sqlrpgle') ATR(*CCSID) VALUE(1252)"
@@ -29,3 +30,6 @@ program: modules
 	system "CRTPGM PGM($(BIN_LIB)/BIRDIE) MODULE($(BIN_LIB)/BIRDIEPGM $(BIN_LIB)/BIRDIEMOD) ENTMOD(*FIRST) ACTGRP(*NEW)"
 	system "DLTMOD MODULE($(BIN_LIB)/BIRDIEPGM)"
 	system "DLTMOD MODULE($(BIN_LIB)/BIRDIEMOD)"
+
+command: program
+	system "CRTCMD CMD($(BIN_LIB)/BIRDIE) PGM($(BIN_LIB)/BIRDIE) SRCSTMF('qcmdsrc/birdie.cmd') TEXT('Generate service program')"

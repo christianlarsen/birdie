@@ -1,29 +1,43 @@
 **free
+// BIRDIE : Command processing program of the command BIRDIE.
 ctl-opt main(birdie);
 
 /include "qcpylesrc/birdie_h.rpgle"
 
 dcl-proc birdie;
     dcl-pi birdie;
-        library char(10) const;
-        file char(10) const;
-        replace char(4) const options(*nopass);
+        qtable likeds(QUALIFIED_t) const;
+        tolib char(10) const;
+        qcpyspf char(10) const;
+        qrpglespf char(10) const;
+        qsrvspf char(10) const;
+        replace char(4) const;
+        create char(4) const;
     end-pi;
     dcl-s error like(ERROR_t);
     dcl-s msg like(MESSAGE_t);
-    dcl-s replace_p char(4) inz('*NO');
+    dcl-s tolib_p char(10);
+    dcl-s createSRVPGM char(1) inz('N');
 
-    // By default, existing sources are never overwritten
-    if %parms >= %parmnum(replace);
-        replace_p = %upper(replace);
+    tolib_p = tolib;
+    if tolib = '*TABLELIB';
+        tolib_p = qtable.library;
     endif;
 
-    error = BIRDIE_createSrcSRVPGM(library:file:'Y':replace_p:msg:'QCPYLESRC':'QRPGLESRC':'QSRVSRC');
+    if create = '*YES';
+        createSRVPGM = 'Y';
+    endif;
 
+    error = BIRDIE_createSrcSRVPGM(qtable.library:qtable.name:tolib_p:createSRVPGM:
+        replace:msg:qcpyspf:qrpglespf:qsrvspf);
+
+    // Errors are escape messages, so they can be monitored from a CL program
     if error;
-        snd-msg msg %target(*self:2);
+        snd-msg *escape msg %target(*self:2);
+    elseif createSRVPGM = 'Y';
+        snd-msg 'Sources and SRVPGM created.' %target(*self:2);
     else;
-        snd-msg 'SRVPGM created.' %target(*self:2);
+        snd-msg 'Sources created.' %target(*self:2);
     endif;
 
 end-proc;
