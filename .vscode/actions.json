@@ -4,16 +4,7 @@
       "GLOBAL"
     ],
     "name": "Build all",
-    "command": "/QOpenSys/pkgs/bin/gmake BUILDLIB=&CURLIB ERR=*EVENTF",
-    "environment": "pase",
-    "deployFirst": true
-  },
-  {
-    "extensions": [
-      "GLOBAL"
-    ],
-    "name": "Build current",
-    "command": "/QOpenSys/pkgs/bin/gmake &BASENAME BUILDLIB=&CURLIB ERR=*EVENTF",
+    "command": "/QOpenSys/pkgs/bin/gmake BIN_LIB=&CURLIB",
     "environment": "pase",
     "deployFirst": true
   }
