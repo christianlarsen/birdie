@@ -82,6 +82,7 @@ dcl-proc BIRDIE_getFileInfo;
         table.column(table.count).sysname = %trim(%lower(infsysname));
         table.column(table.count).isidentity = (infident = 'YES');
         table.column(table.count).isprimary = (infprimary = '1');
+        table.column(table.count).isnullable = (infnull = 'Y');
 
         if infprimary = '1';
             numkeys += 1;
@@ -99,9 +100,6 @@ dcl-proc BIRDIE_getFileInfo;
             if %scan('INT':inftype) > 0;
                 msg = 'Column ' + infname + ': binary with decimals is not supported.';
             endif;
-            error = *on;
-        when infnull = 'Y';
-            msg = 'Column ' + infname + ' allows NULL, which is not supported.';
             error = *on;
         when %check(CNST_NAMECHARS:infname) > 0 or
              %scan(%subst(infname:1:1):'0123456789_') > 0;
@@ -139,9 +137,20 @@ dcl-proc BIRDIE_getFileInfo;
 
     if not error;
         for z = 1 to table.count;
+            // A condition like column = NULL never finds the record
+            if table.column(z).isprimary and table.column(z).isnullable;
+                msg = 'Column ' + %upper(table.column(z).name) +
+                    ' is part of the key and allows NULL, which is not supported.';
+                error = *on;
+                leave;
+            endif;
+            // Names used in the generated procedures
             if (table.column(z).isprimary or table.column(z).isidentity) and
-               table.column(z).name = 'record';
-                msg = 'Column RECORD: the name is not allowed in the key or identity.';
+               (table.column(z).name = 'record' or
+                (BIRDIE_hasNulls(table) and
+                 (table.column(z).name = 'nulls' or table.column(z).name = 'sqlnulls')));
+                msg = 'Column ' + %upper(table.column(z).name) +
+                    ': the name is not allowed in the key or identity.';
                 error = *on;
                 leave;
             endif;
@@ -518,8 +527,8 @@ dcl-proc BIRDIE_addSet;
         if z = lastcol;
             suffix = '';
         endif;
-        BIRDIE_addLine(src:2:prefix + table.column(z).name + ' = :record.' +
-            table.column(z).name + suffix);
+        BIRDIE_addLine(src:2:prefix + table.column(z).name + ' = ' +
+            BIRDIE_getHost(table.column(z)) + suffix);
         prefix = '       ';
     endfor;
 
@@ -593,6 +602,209 @@ dcl-proc BIRDIE_addCheck;
 end-proc;
 
 // 
+// BIRDIE_hasNulls : Indicates if the table has any column that allows NULL.
+//
+dcl-proc BIRDIE_hasNulls;
+    dcl-pi *n ind;
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if table.column(z).isnullable;
+            return *on;
+        endif;
+    endfor;
+
+    return *off;
+
+end-proc;
+
+// 
+// BIRDIE_getHost : Returns the host variable of the column, with its indicator if needed.
+//
+dcl-proc BIRDIE_getHost;
+    dcl-pi *n varchar(300);
+        column likeds(COLUMN_t) const;
+    end-pi;
+
+    if column.isnullable;
+        return ':record.' + column.name + ' :sqlnulls.' + column.name;
+    endif;
+
+    return ':record.' + column.name;
+
+end-proc;
+
+// 
+// BIRDIE_addHostList : Adds the list of the host variables of the record to the source.
+//
+dcl-proc BIRDIE_addHostList;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        first varchar(20) const;
+        last varchar(20) const;
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s prefix varchar(20);
+    dcl-s blanks char(20);
+    dcl-s lastcol int(10);
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if BIRDIE_isIncluded(table.column(z):*off);
+            lastcol = z;
+        endif;
+    endfor;
+
+    prefix = first;
+    for z = 1 to lastcol;
+        if not BIRDIE_isIncluded(table.column(z):*off);
+            iter;
+        endif;
+        if z < lastcol;
+            BIRDIE_addLine(src:2:prefix + BIRDIE_getHost(table.column(z)) + ',');
+        else;
+            BIRDIE_addLine(src:2:prefix + BIRDIE_getHost(table.column(z)) + last);
+        endif;
+        prefix = %subst(blanks:1:%len(first));
+    endfor;
+
+end-proc;
+
+// 
+// BIRDIE_addNulls : Adds the definition of the indicators of NULL to the source.
+//
+dcl-proc BIRDIE_addNulls;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        level int(10) const;
+        table likeds(TABLE_t);
+        type varchar(30) const;
+    end-pi;
+    dcl-s padded char(140);
+    dcl-s name varchar(140);
+    dcl-s width int(10);
+    dcl-s z int(10);
+
+    // Names are aligned
+    for z = 1 to table.count;
+        if table.column(z).isnullable;
+            name = BIRDIE_getDefName(table.column(z).name:*off);
+            if %len(name) > width;
+                width = %len(name);
+            endif;
+        endif;
+    endfor;
+
+    for z = 1 to table.count;
+        if table.column(z).isnullable;
+            padded = BIRDIE_getDefName(table.column(z).name:*off);
+            BIRDIE_addLine(src:level:%subst(padded:1:width) + ' ' + type + ';');
+        endif;
+    endfor;
+
+end-proc;
+
+// 
+// BIRDIE_addBeforeSql : Adds what is needed before the SQL statement, when there are
+// columns that allow NULL.
+//
+dcl-proc BIRDIE_addBeforeSql;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        action varchar(10) const;
+        upper varchar(10) const;
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s z int(10);
+
+    if action = CNST_REMOVE or not BIRDIE_hasNulls(table);
+        return;
+    endif;
+
+    BIRDIE_addLine(src:1:'dcl-ds sqlnulls qualified inz;');
+    BIRDIE_addNulls(src:2:table:'int(5)');
+    BIRDIE_addLine(src:1:'end-ds;');
+    BIRDIE_addLine(src:0:'');
+
+    if action = CNST_RETRIEVE;
+        // SQL does not change the variable when the column is NULL
+        // Only those columns: the key received could be a field of the same record
+        for z = 1 to table.count;
+            if table.column(z).isnullable;
+                BIRDIE_addLine(src:1:'clear record.' + table.column(z).name + ';');
+            endif;
+        endfor;
+        BIRDIE_addLine(src:1:'clear nulls;');
+    else;
+        for z = 1 to table.count;
+            if table.column(z).isnullable;
+                BIRDIE_addLine(src:1:'sqlnulls.' + table.column(z).name + ' = ' +
+                    upper + '_sqlNull(nulls.' + table.column(z).name + ');');
+            endif;
+        endfor;
+    endif;
+    BIRDIE_addLine(src:0:'');
+
+end-proc;
+
+// 
+// BIRDIE_addAfterSelect : Adds the treatment of the indicators after retrieving.
+//
+dcl-proc BIRDIE_addAfterSelect;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s z int(10);
+
+    BIRDIE_addLine(src:1:'// Data that could not be converted is an error, not a NULL');
+    for z = 1 to table.count;
+        if table.column(z).isnullable;
+            BIRDIE_addLine(src:1:'if sqlnulls.' + table.column(z).name + ' < -1;');
+            BIRDIE_addLine(src:2:'return -802;');
+            BIRDIE_addLine(src:1:'endif;');
+        endif;
+    endfor;
+    BIRDIE_addLine(src:0:'');
+
+    for z = 1 to table.count;
+        if table.column(z).isnullable;
+            BIRDIE_addLine(src:1:'nulls.' + table.column(z).name + ' = (sqlnulls.' +
+                table.column(z).name + ' = -1);');
+        endif;
+    endfor;
+    BIRDIE_addLine(src:0:'');
+
+end-proc;
+
+// 
+// BIRDIE_addSqlNull : Adds the procedure that converts an indicator to the one of SQL.
+//
+dcl-proc BIRDIE_addSqlNull;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        upper varchar(10) const;
+    end-pi;
+
+    BIRDIE_addHeading(src:upper + '_sqlNull : Returns the SQL indicator (-1 = NULL)');
+    BIRDIE_addLine(src:0:'dcl-proc ' + upper + '_sqlNull;');
+    BIRDIE_addLine(src:1:'dcl-pi *n int(5);');
+    BIRDIE_addLine(src:2:'isnull ind const;');
+    BIRDIE_addLine(src:1:'end-pi;');
+    BIRDIE_addLine(src:0:'');
+    BIRDIE_addLine(src:1:'if isnull;');
+    BIRDIE_addLine(src:2:'return -1;');
+    BIRDIE_addLine(src:1:'endif;');
+    BIRDIE_addLine(src:0:'');
+    BIRDIE_addLine(src:1:'return 0;');
+    BIRDIE_addLine(src:0:'');
+    BIRDIE_addLine(src:0:'end-proc;');
+
+end-proc;
+
+// 
 // BIRDIE_addParameters : Adds the parameters of a generated procedure to the source.
 //
 dcl-proc BIRDIE_addParameters;
@@ -608,6 +820,9 @@ dcl-proc BIRDIE_addParameters;
     select;
     when action = CNST_ADD;
         BIRDIE_addLine(src:level:'record likeds(' + upper + '_t) const;');
+        if BIRDIE_hasNulls(table);
+            BIRDIE_addLine(src:level:'nulls likeds(' + upper + '_nulls_t) const;');
+        endif;
         // Generated value of the identity column
         z = BIRDIE_getIdentity(table);
         if z > 0;
@@ -617,11 +832,17 @@ dcl-proc BIRDIE_addParameters;
     when action = CNST_UPDATE;
         BIRDIE_addColumns(src:level:table:*on);
         BIRDIE_addLine(src:level:'record likeds(' + upper + '_t) const;');
+        if BIRDIE_hasNulls(table);
+            BIRDIE_addLine(src:level:'nulls likeds(' + upper + '_nulls_t) const;');
+        endif;
     when action = CNST_REMOVE;
         BIRDIE_addColumns(src:level:table:*on);
     when action = CNST_RETRIEVE;
         BIRDIE_addColumns(src:level:table:*on);
         BIRDIE_addLine(src:level:'record likeds(' + upper + '_t);');
+        if BIRDIE_hasNulls(table);
+            BIRDIE_addLine(src:level:'nulls likeds(' + upper + '_nulls_t);');
+        endif;
     endsl;
 
 end-proc;
@@ -666,13 +887,18 @@ dcl-proc BIRDIE_addProcedure;
     BIRDIE_addParameters(src:2:action:upper:table);
     BIRDIE_addLine(src:1:'end-pi;');
     BIRDIE_addLine(src:0:'');
+    BIRDIE_addBeforeSql(src:action:upper:table);
     BIRDIE_addLine(src:1:'exec sql');
 
     select;
     when action = CNST_ADD;
         BIRDIE_addLine(src:2:'insert into ' + lower);
         BIRDIE_addList(src:'       (':')':table);
-        BIRDIE_addLine(src:2:'values (:record);');
+        if BIRDIE_hasNulls(table);
+            BIRDIE_addHostList(src:'values (':');':table);
+        else;
+            BIRDIE_addLine(src:2:'values (:record);');
+        endif;
         z = BIRDIE_getIdentity(table);
         if z > 0;
             BIRDIE_addCheck(src:upper);
@@ -689,12 +915,19 @@ dcl-proc BIRDIE_addProcedure;
         BIRDIE_addWhere(src:table);
     when action = CNST_RETRIEVE;
         BIRDIE_addList(src:'select ':'':table);
-        BIRDIE_addLine(src:2:'  into :record');
+        if BIRDIE_hasNulls(table);
+            BIRDIE_addHostList(src:'  into ':'':table);
+        else;
+            BIRDIE_addLine(src:2:'  into :record');
+        endif;
         BIRDIE_addLine(src:2:'  from ' + lower);
         BIRDIE_addWhere(src:table);
     endsl;
 
     BIRDIE_addCheck(src:upper);
+    if action = CNST_RETRIEVE and BIRDIE_hasNulls(table);
+        BIRDIE_addAfterSelect(src:table);
+    endif;
     BIRDIE_addLine(src:1:'return ' + upper + '_OK;');
     BIRDIE_addLine(src:0:'');
     BIRDIE_addLine(src:0:'end-proc;');
@@ -729,6 +962,14 @@ dcl-proc BIRDIE_generateHeader;
     BIRDIE_addLine(src:0:'dcl-ds ' + upper + '_t qualified template;');
     BIRDIE_addColumns(src:1:table:*off);
     BIRDIE_addLine(src:0:'end-ds;');
+
+    if BIRDIE_hasNulls(table);
+        BIRDIE_addLine(src:0:'');
+        BIRDIE_addLine(src:0:'// *on = the column is NULL');
+        BIRDIE_addLine(src:0:'dcl-ds ' + upper + '_nulls_t qualified template;');
+        BIRDIE_addNulls(src:1:table:'ind');
+        BIRDIE_addLine(src:0:'end-ds;');
+    endif;
 
     BIRDIE_addPrototype(src:CNST_ADD:CNST_ADD_TEXT:upper:table);
     if BIRDIE_hasUpdate(table);
@@ -769,6 +1010,9 @@ dcl-proc BIRDIE_generateModule;
     endif;
     BIRDIE_addProcedure(src:CNST_REMOVE:CNST_REMOVE_TEXT:upper:lower:table);
     BIRDIE_addProcedure(src:CNST_RETRIEVE:CNST_RETRIEVE_TEXT:upper:lower:table);
+    if BIRDIE_hasNulls(table);
+        BIRDIE_addSqlNull(src:upper);
+    endif;
 
 end-proc;
 
@@ -791,6 +1035,9 @@ dcl-proc BIRDIE_getSignature;
     for z = 1 to table.count;
         hash = BIRDIE_addHash(hash:table.column(z).name + ' ' + table.column(z).type +
             ' ' + table.column(z).isidentity + table.column(z).isprimary + ';');
+        if table.column(z).isnullable;
+            hash = BIRDIE_addHash(hash:'NULL;');
+        endif;
     endfor;
 
     for z = 1 to 8;

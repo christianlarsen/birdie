@@ -1,7 +1,7 @@
 **free
 // Constants
 dcl-c MAX_COLUMNS 500;
-dcl-c MAX_LINES 2500;
+dcl-c MAX_LINES 8000;
 dcl-c CNST_TAB '   ';
 dcl-c CNST_RULE '// ---------------------------------------------------------------';
 dcl-c CNST_ADD '_Add';
@@ -38,6 +38,7 @@ dcl-ds COLUMN_t qualified template;
     type varchar(30);
     isidentity ind;
     isprimary ind;
+    isnullable ind;
 end-ds;
 
 dcl-ds TABLE_t qualified template;
