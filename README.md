@@ -5,8 +5,8 @@ table that already exists, and it reads the definition from the catalog and
 writes the RPG sources for you:
 
 - a copybook, with a template of the record and the prototypes,
-- an SQLRPGLE module, with the procedures to add, remove and retrieve
-  records, and
+- an SQLRPGLE module, with the procedures to add, update, remove and
+  retrieve records, and
 - the binder source.
 
 If you want, it also compiles them and creates the `*SRVPGM`.
@@ -197,10 +197,11 @@ wrong record. Recompile them with the new copybook.
 - Columns that allow `NULL` are not supported. Birdie stops and tells you
   which column it is.
 - Column names must be valid RPG names (no quoted names).
-- Identity columns are not part of the record, and the generated value is not
-  returned when adding. Hidden columns are ignored unless they are part of
+- Identity columns are not part of the record: `_Add` returns the generated
+  value in a parameter. Hidden columns are ignored unless they are part of
   the primary key.
-- There is no procedure to update a record yet.
+- `_Update` doesn't change the key: it ignores the key columns of the record. It
+  is not generated if there is nothing else to update.
 - The generated code uses unqualified table names: the table must be in the
   library list when it runs.
 - The generated code runs without commitment control (`commit = *none`).

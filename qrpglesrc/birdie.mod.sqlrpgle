@@ -139,8 +139,9 @@ dcl-proc BIRDIE_getFileInfo;
 
     if not error;
         for z = 1 to table.count;
-            if table.column(z).isprimary and table.column(z).name = 'record';
-                msg = 'Column RECORD: the name is not allowed in the key.';
+            if (table.column(z).isprimary or table.column(z).isidentity) and
+               table.column(z).name = 'record';
+                msg = 'Column RECORD: the name is not allowed in the key or identity.';
                 error = *on;
                 leave;
             endif;
@@ -490,6 +491,108 @@ dcl-proc BIRDIE_addWhere;
 end-proc;
 
 // 
+// BIRDIE_addSet : Adds the set clause of the update to the source.
+//
+dcl-proc BIRDIE_addSet;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s prefix varchar(20);
+    dcl-s suffix varchar(1);
+    dcl-s lastcol int(10);
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if BIRDIE_isUpdatable(table.column(z));
+            lastcol = z;
+        endif;
+    endfor;
+
+    prefix = '   set ';
+    suffix = ',';
+    for z = 1 to lastcol;
+        if not BIRDIE_isUpdatable(table.column(z));
+            iter;
+        endif;
+        if z = lastcol;
+            suffix = '';
+        endif;
+        BIRDIE_addLine(src:2:prefix + table.column(z).name + ' = :record.' +
+            table.column(z).name + suffix);
+        prefix = '       ';
+    endfor;
+
+end-proc;
+
+// 
+// BIRDIE_isUpdatable : Indicates if the column can be updated (key and identity cannot).
+//
+dcl-proc BIRDIE_isUpdatable;
+    dcl-pi *n ind;
+        column likeds(COLUMN_t) const;
+    end-pi;
+
+    return (not column.isprimary and not column.isidentity);
+
+end-proc;
+
+// 
+// BIRDIE_hasUpdate : Indicates if the table has any column that can be updated.
+//
+dcl-proc BIRDIE_hasUpdate;
+    dcl-pi *n ind;
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if BIRDIE_isUpdatable(table.column(z));
+            return *on;
+        endif;
+    endfor;
+
+    return *off;
+
+end-proc;
+
+// 
+// BIRDIE_getIdentity : Returns the position of the identity column (0 if there is none).
+//
+dcl-proc BIRDIE_getIdentity;
+    dcl-pi *n int(10);
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if table.column(z).isidentity;
+            return z;
+        endif;
+    endfor;
+
+    return 0;
+
+end-proc;
+
+// 
+// BIRDIE_addCheck : Adds the control of errors after an SQL statement to the source.
+//
+dcl-proc BIRDIE_addCheck;
+    dcl-pi *n;
+        src likeds(SOURCE_t);
+        upper varchar(10) const;
+    end-pi;
+
+    BIRDIE_addLine(src:0:'');
+    BIRDIE_addLine(src:1:'if sqlcode < 0 or sqlcode = ' + upper + '_NOTFOUND;');
+    BIRDIE_addLine(src:2:'return sqlcode;');
+    BIRDIE_addLine(src:1:'endif;');
+    BIRDIE_addLine(src:0:'');
+
+end-proc;
+
+// 
 // BIRDIE_addParameters : Adds the parameters of a generated procedure to the source.
 //
 dcl-proc BIRDIE_addParameters;
@@ -500,9 +603,19 @@ dcl-proc BIRDIE_addParameters;
         upper varchar(10) const;
         table likeds(TABLE_t);
     end-pi;
+    dcl-s z int(10);
 
     select;
     when action = CNST_ADD;
+        BIRDIE_addLine(src:level:'record likeds(' + upper + '_t) const;');
+        // Generated value of the identity column
+        z = BIRDIE_getIdentity(table);
+        if z > 0;
+            BIRDIE_addLine(src:level:BIRDIE_getDefName(table.column(z).name:*on) + ' ' +
+                table.column(z).type + ';');
+        endif;
+    when action = CNST_UPDATE;
+        BIRDIE_addColumns(src:level:table:*on);
         BIRDIE_addLine(src:level:'record likeds(' + upper + '_t) const;');
     when action = CNST_REMOVE;
         BIRDIE_addColumns(src:level:table:*on);
@@ -545,6 +658,7 @@ dcl-proc BIRDIE_addProcedure;
         lower varchar(10) const;
         table likeds(TABLE_t);
     end-pi;
+    dcl-s z int(10);
 
     BIRDIE_addHeading(src:upper + action + ' : ' + text);
     BIRDIE_addLine(src:0:'dcl-proc ' + upper + action + ' export;');
@@ -559,6 +673,17 @@ dcl-proc BIRDIE_addProcedure;
         BIRDIE_addLine(src:2:'insert into ' + lower);
         BIRDIE_addList(src:'       (':')':table);
         BIRDIE_addLine(src:2:'values (:record);');
+        z = BIRDIE_getIdentity(table);
+        if z > 0;
+            BIRDIE_addCheck(src:upper);
+            BIRDIE_addLine(src:1:'exec sql');
+            BIRDIE_addLine(src:2:'values identity_val_local()');
+            BIRDIE_addLine(src:2:'  into :' + table.column(z).name + ';');
+        endif;
+    when action = CNST_UPDATE;
+        BIRDIE_addLine(src:2:'update ' + lower);
+        BIRDIE_addSet(src:table);
+        BIRDIE_addWhere(src:table);
     when action = CNST_REMOVE;
         BIRDIE_addLine(src:2:'delete from ' + lower);
         BIRDIE_addWhere(src:table);
@@ -569,11 +694,7 @@ dcl-proc BIRDIE_addProcedure;
         BIRDIE_addWhere(src:table);
     endsl;
 
-    BIRDIE_addLine(src:0:'');
-    BIRDIE_addLine(src:1:'if sqlcode < 0 or sqlcode = ' + upper + '_NOTFOUND;');
-    BIRDIE_addLine(src:2:'return sqlcode;');
-    BIRDIE_addLine(src:1:'endif;');
-    BIRDIE_addLine(src:0:'');
+    BIRDIE_addCheck(src:upper);
     BIRDIE_addLine(src:1:'return ' + upper + '_OK;');
     BIRDIE_addLine(src:0:'');
     BIRDIE_addLine(src:0:'end-proc;');
@@ -610,6 +731,9 @@ dcl-proc BIRDIE_generateHeader;
     BIRDIE_addLine(src:0:'end-ds;');
 
     BIRDIE_addPrototype(src:CNST_ADD:CNST_ADD_TEXT:upper:table);
+    if BIRDIE_hasUpdate(table);
+        BIRDIE_addPrototype(src:CNST_UPDATE:CNST_UPDATE_TEXT:upper:table);
+    endif;
     BIRDIE_addPrototype(src:CNST_REMOVE:CNST_REMOVE_TEXT:upper:table);
     BIRDIE_addPrototype(src:CNST_RETRIEVE:CNST_RETRIEVE_TEXT:upper:table);
 
@@ -640,6 +764,9 @@ dcl-proc BIRDIE_generateModule;
     BIRDIE_addLine(src:1:'set option commit = *none, datfmt = *iso, timfmt = *iso;');
 
     BIRDIE_addProcedure(src:CNST_ADD:CNST_ADD_TEXT:upper:lower:table);
+    if BIRDIE_hasUpdate(table);
+        BIRDIE_addProcedure(src:CNST_UPDATE:CNST_UPDATE_TEXT:upper:lower:table);
+    endif;
     BIRDIE_addProcedure(src:CNST_REMOVE:CNST_REMOVE_TEXT:upper:lower:table);
     BIRDIE_addProcedure(src:CNST_RETRIEVE:CNST_RETRIEVE_TEXT:upper:lower:table);
 
@@ -716,6 +843,9 @@ dcl-proc BIRDIE_generateBinder;
     BIRDIE_addLine(src:0:'strpgmexp pgmlvl(*current) signature(''' +
         BIRDIE_getSignature(upper:table) + ''')');
     BIRDIE_addLine(src:1:'export symbol(' + upper + CNST_ADD + ')');
+    if BIRDIE_hasUpdate(table);
+        BIRDIE_addLine(src:1:'export symbol(' + upper + CNST_UPDATE + ')');
+    endif;
     BIRDIE_addLine(src:1:'export symbol(' + upper + CNST_REMOVE + ')');
     BIRDIE_addLine(src:1:'export symbol(' + upper + CNST_RETRIEVE + ')');
     BIRDIE_addLine(src:0:'endpgmexp');
