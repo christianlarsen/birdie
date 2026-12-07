@@ -1,0 +1,10 @@
+     A                                      UNIQUE
+     A          R TSTDDSR
+     A            EMPRESA        3P 0
+     A            CODIGO         6S 0
+     A            NOMBRE        50A         ALIAS(CUSTOMER_NAME)
+     A            IMPORTE       11P 2
+     A            CONTADOR       9B 0
+     A            ALTA            L         DATFMT(*ISO)
+     A          K EMPRESA
+     A          K CODIGO
