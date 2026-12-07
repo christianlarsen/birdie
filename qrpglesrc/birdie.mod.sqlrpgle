@@ -24,6 +24,7 @@ dcl-proc BIRDIE_getFileInfo;
     dcl-s infnull char(1);
     dcl-s infident varchar(3);
     dcl-s infprimary char(1);
+    dcl-s infkeypos int(10);
     dcl-s numkeys int(10);
     dcl-s numrecord int(10);
     dcl-s z int(10);
@@ -43,10 +44,11 @@ dcl-proc BIRDIE_getFileInfo;
                    coalesce(c.datetime_precision, 0),
                    c.is_nullable,
                    coalesce(c.is_identity, 'NO'),
-                   case when p.column_name is null then '0' else '1' end
+                   case when p.column_name is null then '0' else '1' end,
+                   coalesce(p.keypos, 0)
             from qsys2.syscolumns c
             left join (
-                select k.column_name
+                select k.column_name, k.ordinal_position as keypos
                 from qsys2.syscst s
                 join qsys2.syskeycst k
                   on k.constraint_schema = s.constraint_schema and
@@ -66,7 +68,7 @@ dcl-proc BIRDIE_getFileInfo;
     dow sqlcod >= 0 and not error;
         exec sql
             fetch c1 into :infname, :infsysname, :inftype, :inflength, :infscale,
-                          :infprec, :infnull, :infident, :infprimary;
+                          :infprec, :infnull, :infident, :infprimary, :infkeypos;
         if sqlcod <> 0;
             leave;
         endif;
@@ -82,6 +84,7 @@ dcl-proc BIRDIE_getFileInfo;
         table.column(table.count).sysname = %trim(%lower(infsysname));
         table.column(table.count).isidentity = (infident = 'YES');
         table.column(table.count).isprimary = (infprimary = '1');
+        table.column(table.count).keypos = infkeypos;
         table.column(table.count).isnullable = (infnull = 'Y');
 
         if infprimary = '1';
@@ -243,6 +246,7 @@ dcl-proc BIRDIE_getUniqueKey;
                 if not table.column(z).isprimary;
                     table.column(z).isprimary = *on;
                     found += 1;
+                    table.column(z).keypos = found;
                 endif;
                 leave;
             endif;
@@ -356,26 +360,27 @@ dcl-proc BIRDIE_addColumns;
         table likeds(TABLE_t);
         keys ind const;
     end-pi;
+    dcl-s list int(10) dim(MAX_COLUMNS);
+    dcl-s count int(10);
     dcl-s padded char(140);
     dcl-s name varchar(140);
     dcl-s text like(LINE_t);
     dcl-s width int(10);
+    dcl-s i int(10);
     dcl-s z int(10);
 
+    count = BIRDIE_getColumns(table:keys:list);
+
     // Names are aligned
-    for z = 1 to table.count;
-        if BIRDIE_isIncluded(table.column(z):keys);
-            name = BIRDIE_getDefName(table.column(z).name:keys);
-            if %len(name) > width;
-                width = %len(name);
-            endif;
+    for i = 1 to count;
+        name = BIRDIE_getDefName(table.column(list(i)).name:keys);
+        if %len(name) > width;
+            width = %len(name);
         endif;
     endfor;
 
-    for z = 1 to table.count;
-        if not BIRDIE_isIncluded(table.column(z):keys);
-            iter;
-        endif;
+    for i = 1 to count;
+        z = list(i);
         padded = BIRDIE_getDefName(table.column(z).name:keys);
         text = %subst(padded:1:width) + ' ' + table.column(z).type;
         if keys;
@@ -388,6 +393,68 @@ dcl-proc BIRDIE_addColumns;
         endif;
         BIRDIE_addLine(src:level:text);
     endfor;
+
+end-proc;
+
+// 
+// BIRDIE_getColumns : Returns the positions of the columns of the key (keys = *on), in
+// the order of the key, or of the record (keys = *off), in the order of the table.
+//
+dcl-proc BIRDIE_getColumns;
+    dcl-pi *n int(10);
+        table likeds(TABLE_t);
+        keys ind const;
+        list int(10) dim(MAX_COLUMNS);
+    end-pi;
+    dcl-s count int(10);
+    dcl-s k int(10);
+    dcl-s z int(10);
+
+    if not keys;
+        for z = 1 to table.count;
+            if BIRDIE_isIncluded(table.column(z):*off);
+                count += 1;
+                list(count) = z;
+            endif;
+        endfor;
+        return count;
+    endif;
+
+    for k = 1 to table.count;
+        for z = 1 to table.count;
+            if table.column(z).isprimary and table.column(z).keypos = k;
+                count += 1;
+                list(count) = z;
+                leave;
+            endif;
+        endfor;
+    endfor;
+
+    return count;
+
+end-proc;
+
+// 
+// BIRDIE_isKeyInOrder : Indicates if the columns of the key are in the same order
+// in the key as in the table.
+//
+dcl-proc BIRDIE_isKeyInOrder;
+    dcl-pi *n ind;
+        table likeds(TABLE_t);
+    end-pi;
+    dcl-s last int(10);
+    dcl-s z int(10);
+
+    for z = 1 to table.count;
+        if table.column(z).isprimary;
+            if table.column(z).keypos < last;
+                return *off;
+            endif;
+            last = table.column(z).keypos;
+        endif;
+    endfor;
+
+    return *on;
 
 end-proc;
 
@@ -473,23 +540,19 @@ dcl-proc BIRDIE_addWhere;
         src likeds(SOURCE_t);
         table likeds(TABLE_t);
     end-pi;
+    dcl-s list int(10) dim(MAX_COLUMNS);
+    dcl-s count int(10);
     dcl-s prefix varchar(20);
     dcl-s suffix varchar(1);
-    dcl-s lastkey int(10);
+    dcl-s i int(10);
     dcl-s z int(10);
 
-    for z = 1 to table.count;
-        if table.column(z).isprimary;
-            lastkey = z;
-        endif;
-    endfor;
+    count = BIRDIE_getColumns(table:*on:list);
 
     prefix = ' where ';
-    for z = 1 to lastkey;
-        if not table.column(z).isprimary;
-            iter;
-        endif;
-        if z = lastkey;
+    for i = 1 to count;
+        z = list(i);
+        if i = count;
             suffix = ';';
         endif;
         BIRDIE_addLine(src:2:prefix + table.column(z).name + ' = :' +
@@ -1039,6 +1102,16 @@ dcl-proc BIRDIE_getSignature;
             hash = BIRDIE_addHash(hash:'NULL;');
         endif;
     endfor;
+
+    // Parameters follow the order of the key. If it is not the one of the table,
+    // it is part of the signature (other tables keep the one of version 0.4).
+    if not BIRDIE_isKeyInOrder(table);
+        for z = 1 to table.count;
+            if table.column(z).isprimary;
+                hash = BIRDIE_addHash(hash:'KEY ' + %char(table.column(z).keypos) + ';');
+            endif;
+        endfor;
+    endif;
 
     for z = 1 to 8;
         digit = %rem(hash:16);

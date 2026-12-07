@@ -1,0 +1,7 @@
+     A                                      UNIQUE
+     A          R TSTORDDSR
+     A            LINEA          3S 0
+     A            PEDIDO         5S 0
+     A            TEXTO         20A
+     A          K PEDIDO
+     A          K LINEA

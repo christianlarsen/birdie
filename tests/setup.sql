@@ -23,6 +23,14 @@ create table TESTLIB.TSTNULL (
   primary key (id)
 );
 
+-- The key is not in the order of the columns: parameters follow the key
+create table TESTLIB.TSTORDER (
+  linea  integer     not null,
+  pedido integer     not null,
+  texto  varchar(20) not null,
+  primary key (pedido, linea)
+);
+
 -- No key
 create table TESTLIB.TSTNOKEY (
   a integer not null,

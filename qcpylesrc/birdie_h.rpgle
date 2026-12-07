@@ -38,6 +38,7 @@ dcl-ds COLUMN_t qualified template;
     type varchar(30);
     isidentity ind;
     isprimary ind;
+    keypos int(10);
     isnullable ind;
 end-ds;
 
