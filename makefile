@@ -11,7 +11,7 @@ ifeq ($(strip $(BIN_LIB)),)
 $(error BIN_LIB is required. Example: gmake BIN_LIB=MYLIB)
 endif
 
-.PHONY: all ccsid modules program command
+.PHONY: all ccsid modules program command test
 
 all: command
 
@@ -33,3 +33,8 @@ program: modules
 
 command: program
 	system "CRTCMD CMD($(BIN_LIB)/BIRDIE) PGM($(BIN_LIB)/BIRDIE) SRCSTMF('qcmdsrc/birdie.cmd') TEXT('Generate service program')"
+
+# Tests: gmake test BIN_LIB=MYLIB TEST_LIB=BIRDTEST
+# Everything in TEST_LIB is deleted: use a library only for the tests.
+test: command
+	/QOpenSys/usr/bin/qsh tests/run.sh "$(BIN_LIB)" "$(TEST_LIB)"

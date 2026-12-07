@@ -22,6 +22,7 @@ qrpglesrc/birdie.rpgle            The program behind the command
 qrpglesrc/birdie.mod.sqlrpgle     Reads the table, generates and compiles the sources
 qcpylesrc/birdie_h.rpgle          Templates, constants and prototypes
 examples/customer.sql             Example table and source files (not part of the build)
+tests/                            Tests: tables, test programs and tests/run.sh
 makefile                          Builds everything with GNU make
 ```
 
@@ -52,6 +53,21 @@ temporary modules there: `BIRDIEPGM` and `BIRDIEMOD`.
 Open the folder and run the **Build all** action. It deploys the sources to
 your IFS deploy directory and runs `gmake` with your current library
 (`&CURLIB`) as `BIN_LIB`.
+
+### Tests
+
+```sh
+gmake test BIN_LIB=MYLIB TEST_LIB=BIRDTEST
+```
+
+It builds Birdie, creates test tables and DDS files, generates their service
+programs, and uses them from test programs. It also checks what Birdie must
+reject. It ends with a summary, and with an error if any test failed.
+
+**Everything in `TEST_LIB` is deleted.** If the library doesn't exist, it is
+created. If it exists, it must be empty or have been created by the tests:
+otherwise they don't start. It can't be `BIN_LIB` or a library whose name
+starts with Q.
 
 ## Using it
 
