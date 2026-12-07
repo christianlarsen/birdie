@@ -192,6 +192,9 @@ when status < 0;
 endsl;
 ```
 
+The parameters of the key are in the order of the key, as it is defined in the
+table (`primary key (...)`, or the `K` lines in DDS).
+
 All the procedures return a status: `CUSTOMER_OK`, `CUSTOMER_NOTFOUND`, or the
 SQLCODE (always negative) if there was an SQL error. Everything the copybook
 defines starts with the name of the table, so you can include the copybooks of
