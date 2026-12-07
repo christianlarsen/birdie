@@ -33,17 +33,30 @@ and `SND-MSG` (tested on IBM i 7.5), the SQL precompiler, plus
 `git` and GNU `make` from the IBM i open source packages
 (`yum install git make-gnu`).
 
-From a PASE shell (SSH) on your IBM i:
+From a PASE shell (SSH) or QSH on your IBM i:
 
 ```sh
+export PATH=/QOpenSys/pkgs/bin:$PATH
 git clone https://github.com/christianlarsen/birdie.git
 cd birdie
 gmake BIN_LIB=MYLIB
 ```
 
-`BIN_LIB` is the library that will hold the program and the command. It is required, and it
-must exist. No library or path is hard-coded, so you can build the project
-from any directory into any library.
+The first line is needed when `git` and `gmake` are not found: the open source
+packages are installed in `/QOpenSys/pkgs/bin`, which is often not in the
+`PATH`. Instead, you can run them with their full path:
+
+```sh
+/QOpenSys/pkgs/bin/git clone https://github.com/christianlarsen/birdie.git
+cd birdie
+/QOpenSys/pkgs/bin/gmake BIN_LIB=MYLIB
+```
+
+Run `gmake` from the directory of the project.
+
+`BIN_LIB` is the library that will hold the program and the command. It is
+required, and it must exist. No library or path is hard-coded, so you can
+build the project from any directory into any library.
 
 The build replaces the program and the command `BIRDIE` in that library, and uses two
 temporary modules there: `BIRDIEPGM` and `BIRDIEMOD`.
